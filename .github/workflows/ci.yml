@@ -80,6 +80,12 @@ jobs:
           CUDA_COMPUTE_CAP: '80'
         run: cargo build --workspace --release --all-targets
 
+      - name: Start with no NVIDIA driver
+        run: |
+          if env -u LD_LIBRARY_PATH ldconfig -p | grep -q 'libcuda\.so'; then exit 1; fi
+          head -c 4800000 /dev/urandom > "$RUNNER_TEMP/noise_100M_2400k.cu8"
+          env -u LD_LIBRARY_PATH target/release/waveshark --bench-iq "$RUNNER_TEMP/noise_100M_2400k.cu8"
+
       # What the release workflow ships on Linux is built without CUDA, so
       # that set has to keep building too, or a release breaks on a Tuesday.
       - name: Build the shipped feature set

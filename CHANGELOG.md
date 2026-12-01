@@ -9,6 +9,10 @@ the code is in the commit log.
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows and Linux without an NVIDIA driver crashed on start; speech now runs on the CPU.
+
 ## [0.5.5] - 2026-11-25
 
 ### Fixed
