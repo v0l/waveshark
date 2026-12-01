@@ -89,7 +89,7 @@ pub fn open_cuda(n: usize) -> Result<candle_core::Device, candle_core::Error> {
     if let Some((_, d)) = open.iter().find(|(i, _)| *i == n) {
         return Ok(d.clone());
     }
-    let d = candle_core::Device::new_cuda(n)?;
+    let d = stt_cuda::open(n)?;
     open.push((n, d.clone()));
     Ok(d)
 }

@@ -305,11 +305,7 @@ fn enumerate() -> Vec<DeviceEntry> {
     #[cfg(all(feature = "cuda", not(target_vendor = "apple")))]
     {
         use candle_core::cuda_backend::cudarc::driver::CudaContext;
-        // The CUDA libraries are loaded when they are first wanted, so a
-        // machine with no driver reaches this and is told it has no device:
-        // the count is zero, as it is for a driver with no card behind it.
-        let n = CudaContext::device_count().unwrap_or(0).max(0) as usize;
-        for k in 0..n {
+        for k in 0..stt_cuda::cards() {
             let name = CudaContext::new(k)
                 .ok()
                 .and_then(|c| c.name().ok())

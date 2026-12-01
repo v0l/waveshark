@@ -8243,6 +8243,7 @@ dependencies = [
  "candle-core",
  "candle-nn",
  "candle-transformers",
+ "tracing",
 ]
 
 [[package]]

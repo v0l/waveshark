@@ -58,6 +58,7 @@ pub fn best_device() -> candle_core::Device {
 /// the reason `stt::open_cuda` gives: the statically linked CUDA runtime
 /// tears its context down at exit and a cuBLAS handle destroyed afterwards
 /// segfaults.
+#[cfg(all(feature = "cuda", not(target_vendor = "apple")))]
 pub fn open_cuda(n: usize) -> Result<candle_core::Device, candle_core::Error> {
     use std::sync::Mutex;
     static OPEN: Mutex<Vec<(usize, candle_core::Device)>> = Mutex::new(Vec::new());
@@ -65,9 +66,14 @@ pub fn open_cuda(n: usize) -> Result<candle_core::Device, candle_core::Error> {
     if let Some((_, d)) = open.iter().find(|(i, _)| *i == n) {
         return Ok(d.clone());
     }
-    let d = candle_core::Device::new_cuda(n)?;
+    let d = stt_cuda::open(n)?;
     open.push((n, d.clone()));
     Ok(d)
+}
+
+#[cfg(not(all(feature = "cuda", not(target_vendor = "apple"))))]
+pub fn open_cuda(n: usize) -> Result<candle_core::Device, candle_core::Error> {
+    candle_core::Device::new_cuda(n)
 }
 
 pub fn device_label(d: &candle_core::Device) -> String {
