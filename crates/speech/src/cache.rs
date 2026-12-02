@@ -61,6 +61,8 @@ mod tests {
 
     #[test]
     fn a_snapshot_with_every_file_is_installed_and_one_without_is_not() {
+        let _lock = crate::engine::test_lock();
+        crate::engine::point_at(None);
         let root = std::env::temp_dir().join(format!("speech-cache-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let m = crate::catalogue::model("whisper-tiny.en").unwrap();

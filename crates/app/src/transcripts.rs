@@ -1091,6 +1091,10 @@ mod work {
                 h.reads += 1;
                 h.last_ms = started.elapsed().as_millis() as u64;
                 h.last_audio_s = seconds;
+                h.state = match &result {
+                    Ok(_) => ModelState::Ready,
+                    Err(e) => ModelState::Failed(format!("{}: {e}", model.label)),
+                };
             }
             // Written down here, on the thread that read it, and not handed
             // back to the node: the node is a stage in a graph that is
@@ -1286,6 +1290,12 @@ impl Simple for LiveTranscribeNode {
 /// How long a partial is worth showing after nothing more arrives. Used by a
 /// view deciding whether a line is still live.
 pub const LIVE: Duration = Duration::from_secs(10);
+
+#[cfg(test)]
+pub fn engine_lock() -> std::sync::MutexGuard<'static, ()> {
+    static L: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    L.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 #[cfg(test)]
 mod tests {
@@ -1507,7 +1517,8 @@ mod tests {
     /// text out of the log. Skipped without a model, since fetching one is
     /// not something a test should do to somebody's machine.
     #[cfg(feature = "stt")]
-    fn fake_engine() {
+    fn fake_engine() -> std::sync::MutexGuard<'static, ()> {
+        let guard = crate::transcripts::engine_lock();
         use std::io::{Read, Write};
         static URL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
         let url = URL.get_or_init(|| {
@@ -1558,6 +1569,7 @@ mod tests {
             url
         });
         speech::point_at(Some(url));
+        guard
     }
 
     #[cfg(feature = "stt")]
@@ -1565,7 +1577,7 @@ mod tests {
     fn speech_arrives_as_text_in_the_log() {
         let rate = 8_000.0;
         let pcm: Vec<f32> = vec![0.2; (rate * 3.0) as usize];
-        fake_engine();
+        let _engine = fake_engine();
 
         let mut n = LiveTranscribeNode::new().into_log(Default::default());
         let mut events = Vec::new();
@@ -1630,7 +1642,7 @@ mod tests {
     fn a_reading_outlives_the_node_that_asked_for_it() {
         let rate = 8_000.0;
         let pcm: Vec<f32> = vec![0.2; (rate * 3.0) as usize];
-        fake_engine();
+        let _engine = fake_engine();
         let log: SharedLog = Default::default();
         let mut n = LiveTranscribeNode::new().into_log(log.clone());
         // The model up first, so the read below is the model reading and
@@ -1749,7 +1761,7 @@ mod tests {
     #[cfg(feature = "stt")]
     #[test]
     fn the_model_loads_on_request_and_says_where_it_is_running() {
-        fake_engine();
+        let _engine = fake_engine();
         let mut n = LiveTranscribeNode::new().model(speech::DEFAULT_MODEL);
         let cold = n.engine();
         assert_eq!(cold.health.state, ModelState::Cold);

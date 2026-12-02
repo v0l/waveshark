@@ -19,7 +19,11 @@ fn a_handheld_on_pmr446_arrives_as_words() {
         eprintln!("skipping: pmr446_test_446.0M_512k.cs8 absent, run testdata/fetch.sh");
         return;
     };
-    if let Some(why) = speech::missing() {
+    let _engine = crate::transcripts::engine_lock();
+    if std::env::var_os(speech::ENDPOINT_ENV).is_none() {
+        speech::point_at(None);
+    }
+    if let Some(why) = speech::check() {
         eprintln!("skipping: no speech engine: {why}");
         return;
     }
@@ -37,7 +41,11 @@ fn a_handheld_on_pmr446_arrives_as_the_same_words_through_noise_reduction() {
         eprintln!("skipping: pmr446_test_446.0M_512k.cs8 absent, run testdata/fetch.sh");
         return;
     };
-    if let Some(why) = speech::missing() {
+    let _engine = crate::transcripts::engine_lock();
+    if std::env::var_os(speech::ENDPOINT_ENV).is_none() {
+        speech::point_at(None);
+    }
+    if let Some(why) = speech::check() {
         eprintln!("skipping: no speech engine: {why}");
         return;
     }
@@ -92,8 +100,13 @@ fn pmr446_reads_as_words(buf: &common::IqBuf, denoise: bool) {
     // samples have run out, the way it does in the receiver.
     let silence = vec![C32::default(); 16_384];
     let mut said: Vec<crate::transcripts::Utterance> = Vec::new();
-    for _ in 0..3000 {
+    for _ in 0..1800 {
         let _ = rx.process(&silence);
+        if let crate::transcripts::ModelState::Failed(why) =
+            rx.transcriber().expect("a transcriber").health.state
+        {
+            panic!("the speech engine failed: {why}");
+        }
         said = log
             .lock()
             .recent(usize::MAX)
