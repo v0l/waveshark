@@ -49,23 +49,28 @@ without touching it? If not, it is in the wrong file.
 `tea` is TETRA decryption, `ambe` is DMR speech through `crates/mbe`. Both
 default on, so `cargo test` at the root builds them; `crates/mbe` is not a
 default workspace member and `cargo test -p mbe` must be asked for by name.
-Releases build `--no-default-features --features native,limesdr,stt,cuda,mcp,agent,sandbox`, with
+Releases build `--no-default-features --features native,limesdr,stt,mcp,agent,sandbox`, with
 `ffmpeg` added on macOS alone: Homebrew has a new enough one, where the
 release's Linux image has ffmpeg 4.4 and Windows has none at all, so those
-binaries show no pictures off a multiplex. macOS drops `cuda` for Metal.
+binaries show no pictures off a multiplex.
 LimeSuite is opened at run time through bindings checked in under
 `crates/limesdr-sys`, so no build needs its headers;
 `tools/limesdr-bindings.sh` regenerates them. `mcp` is
 the agent server behind `--mcp-listen`, which serves 127.0.0.1:8931 unless
 told an address or `off`.
 
-One build serves a machine with a card and one without. The `[patch.crates-io]`
-in the root manifest points candle at a fork whose CUDA libraries are loaded
-when a device is first asked for rather than named in the import table, so a
-build with `cuda` on starts where there is no NVIDIA runtime and reads speech
-on the CPU. Building it still needs the toolkit, because the kernels are
-compiled. `readelf -d` naming libcudart or libcublas means the fork has been
-lost and the release binary will not start on most machines.
+Speech is not in the binary. `crates/speech` is a client of the
+`inference-bench` program, which the Bench Suite launcher installs: Whisper
+reads speech and Phonon speaks, and the engine picks the GPU or the CPU. The
+app starts that program on a free port when speech is first wanted, fetches
+the models into the normal Hugging Face cache and shows progress itself.
+Without the program, or with `WAVESHARK_SPEECH_ENGINE` unset and nothing
+installed, the receiver decodes and records and the Transcript pane and the
+Agent settings say what to install. `WAVESHARK_SPEECH_ENGINE=http://host:port`
+points it at a server that is already running. Tests use a fake engine on a
+local socket; the real transcript test needs an engine and a Whisper model
+in the cache and skips and says so without them. No CUDA library is linked
+or loaded by the app, so `readelf -d` and `ldd` naming one is a regression.
 
 ## A distinct feature is a cargo feature
 

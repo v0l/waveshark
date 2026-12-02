@@ -9,6 +9,10 @@ the code is in the commit log.
 
 ## [Unreleased]
 
+### Changed
+
+- Speech through the inference-bench engine: Whisper reads and Phonon speaks, replacing the built in Whisper, Qwen3-ASR and Kokoro. Without the engine the receiver runs and says what to install.
+
 ### Fixed
 
 - Windows and Linux without an NVIDIA driver crashed on start; speech now runs on the CPU.
