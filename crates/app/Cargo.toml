@@ -203,7 +203,7 @@ section = "hamradio"
 depends = ["libasound2 | libasound2t64"]
 
 [package.metadata.packager.deb.files]
-"../../packaging/linux/60-waveshark.rules" = "lib/udev/rules.d/60-waveshark.rules"
+"../../packaging/linux/60-waveshark.rules" = "usr/lib/udev/rules.d/60-waveshark.rules"
 "../../packaging/linux/waveshark-blacklist.conf" = "etc/modprobe.d/waveshark-blacklist.conf"
 
 [package.metadata.generate-rpm]
