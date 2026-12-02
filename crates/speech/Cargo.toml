@@ -1,0 +1,13 @@
+[package]
+name = "speech"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Speech to text and text to speech through a local inference-bench engine"
+
+[dependencies]
+common.workspace = true
+hfmodel.workspace = true
+inference-bench-client = { git = "https://github.com/v0l/inference-bench", rev = "d1034fd159f77daa1b95c3917c6533c51d4db9fb" }
+parking_lot = "0.12"
+tracing.workspace = true
