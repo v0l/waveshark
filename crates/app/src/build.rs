@@ -14,8 +14,6 @@ pub enum Feature {
     Gps,
     Stt,
     Tts,
-    Cuda,
-    Metal,
     Tea,
     Ambe,
     Mcp,
@@ -28,7 +26,7 @@ pub enum Feature {
 }
 
 impl Feature {
-    pub const ALL: [Feature; 25] = [
+    pub const ALL: [Feature; 23] = [
         Feature::Ffmpeg,
         Feature::RtlSdr,
         Feature::HackRf,
@@ -43,8 +41,6 @@ impl Feature {
         Feature::Gps,
         Feature::Stt,
         Feature::Tts,
-        Feature::Cuda,
-        Feature::Metal,
         Feature::Tea,
         Feature::Ambe,
         Feature::Mcp,
@@ -72,8 +68,6 @@ impl Feature {
             Feature::Gps => "gps",
             Feature::Stt => "stt",
             Feature::Tts => "tts",
-            Feature::Cuda => "cuda",
-            Feature::Metal => "metal",
             Feature::Tea => "tea",
             Feature::Ambe => "ambe",
             Feature::Mcp => "mcp",
@@ -102,10 +96,6 @@ impl Feature {
             Feature::Gps => cfg!(feature = "gps"),
             Feature::Stt => cfg!(feature = "stt"),
             Feature::Tts => cfg!(feature = "tts"),
-            Feature::Cuda => cfg!(feature = "cuda"),
-            Feature::Metal => {
-                cfg!(all(target_os = "macos", any(feature = "stt", feature = "tts")))
-            }
             Feature::Tea => cfg!(feature = "tea"),
             Feature::Ambe => cfg!(feature = "ambe"),
             Feature::Mcp => cfg!(feature = "mcp"),
@@ -135,7 +125,7 @@ mod tests {
         unique.dedup();
         assert_eq!(unique.len(), names.len(), "{names:?}");
         let manifest = include_str!("../Cargo.toml");
-        for f in Feature::ALL.iter().filter(|f| **f != Feature::Metal) {
+        for f in Feature::ALL.iter() {
             assert!(
                 manifest.contains(&format!("\n{} = [", f.name())),
                 "{} is not a feature in crates/app/Cargo.toml",

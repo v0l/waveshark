@@ -31,9 +31,6 @@ members = [
     "crates/survey",
     "crates/httpc",
     "crates/orbit",
-    "crates/stt",
-    "crates/stt-cuda",
-    "crates/tts",
     "crates/hfmodel",
     "crates/speech",
     "crates/wave1090",
@@ -44,7 +41,7 @@ members = [
 # `cargo test -p mbe` builds and tests it explicitly.
 # `stt` builds by default with the app, which turns its feature on: a receiver
 # that cannot say what was said on a voice channel is missing the point of
-# one. `cargo build -p app --no-default-features` leaves candle out.
+# one.
 default-members = [
     "crates/common",
     "crates/dsp",
@@ -74,8 +71,6 @@ default-members = [
     "crates/survey",
     "crates/httpc",
     "crates/orbit",
-    "crates/stt",
-    "crates/tts",
     "crates/hfmodel",
     "crates/speech",
     "crates/wave1090",
@@ -95,8 +90,6 @@ chrono = { version = "0.4", default-features = false, features = ["std"] }
 # `common` rather than `core`: a workspace crate named `core` collides with the
 # Rust sysroot crate and makes every `use core::..` path ambiguous.
 common = { path = "crates/common" }
-stt = { path = "crates/stt", default-features = false }
-tts = { path = "crates/tts", default-features = false }
 hfmodel = { path = "crates/hfmodel" }
 speech = { path = "crates/speech" }
 dsp = { path = "crates/dsp" }
@@ -216,16 +209,3 @@ opt-level = 3
 # over again.
 [profile.test]
 opt-level = 3
-
-# candle links the CUDA libraries: libcudart and libcublas end up in the
-# binary's import table, so the loader resolves them before main runs and a
-# build with CUDA in it does not start on a machine with no NVIDIA runtime.
-# This fork changes two lines, cudarc's linking feature and the runtime the
-# compiled kernels link against, so both are loaded at run time instead. One
-# build then serves every machine: with no card, candle reports no CUDA device
-# and the speech models run on the CPU.
-[patch.crates-io]
-candle-core = { git = "https://github.com/v0l/candle", rev = "a3ebb4c8a5ba28e9bed8f2cda65621c467398d36" }
-candle-kernels = { git = "https://github.com/v0l/candle", rev = "a3ebb4c8a5ba28e9bed8f2cda65621c467398d36" }
-candle-nn = { git = "https://github.com/v0l/candle", rev = "a3ebb4c8a5ba28e9bed8f2cda65621c467398d36" }
-candle-transformers = { git = "https://github.com/v0l/candle", rev = "a3ebb4c8a5ba28e9bed8f2cda65621c467398d36" }

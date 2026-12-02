@@ -4269,7 +4269,6 @@ fn sync_audio(p: &mut crate::patch::Patch, plan: &Plan) {
         // carries. Drawn fresh each rebuild, the operator's edit was applied
         // and then overwritten a line later, and the switch sprang back off.
         let mut t = p.stage(derived::TRANSCRIBE).map(|s| s.settings.clone()).unwrap_or_default();
-        t.insert("root".into(), V::Text(models_root().display().to_string()));
         // The switch, the weights and the device come from the plan, which is
         // where the record puts them. Off unless somebody asked: writing down
         // what people said is not something to start doing because nobody
@@ -4970,15 +4969,9 @@ pub fn registry() -> pipeline::registry::Registry {
         },
         |s: &pipeline::registry::Settings| {
             use pipeline::SettingsExt;
-            let root = std::path::PathBuf::from(s.str_or("root", ""));
-            let fallback = stt::default_model_in(&root);
             let mut n = crate::transcripts::LiveTranscribeNode::new()
-                .under(root)
-                .model(s.str_or("model", &fallback))
-                .on(stt::DeviceChoice::parse(s.str_or("device", "auto")));
-            if let Some(dir) = s.get("dir").and_then(|v| v.as_str()).filter(|d| !d.is_empty()) {
-                n = n.in_dir(dir);
-            }
+                .model(s.str_or("model", speech::DEFAULT_MODEL))
+                .on(s.str_or("device", "auto"));
             pipeline::node::Node::set_param(
                 &mut n,
                 "enabled",
@@ -5370,24 +5363,6 @@ pub fn scan_marks(scanners: &crate::scanners::Scanners, center: f64, rate: f64) 
 
 /// Where raw span captures go when nobody says otherwise: beside the packet
 /// log, since both are recordings of what was on the air.
-/// Where speech models are kept: `models` beside the packet log, one
-/// directory per model.
-#[cfg(feature = "stt")]
-pub fn models_root() -> PathBuf {
-    crate::wspkt::PacketLog::default_dir()
-        .map(|d| d.with_file_name("models"))
-        .unwrap_or_else(|| common::platform::scratch_dir().join("waveshark-models"))
-}
-
-/// Where the files of the model that runs when none was chosen are, or
-/// would be fetched to.
-#[cfg(feature = "stt")]
-#[cfg_attr(not(test), allow(dead_code))]
-pub fn default_model_dir() -> PathBuf {
-    let root = models_root();
-    stt::model_dir(&root, &stt::default_model_in(&root))
-}
-
 pub fn default_capture_dir() -> PathBuf {
     crate::wspkt::PacketLog::default_dir()
         .map(|d| d.with_file_name("captures"))

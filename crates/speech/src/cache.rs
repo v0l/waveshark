@@ -31,7 +31,7 @@ fn snapshot_holding(model: &Model) -> Option<PathBuf> {
 }
 
 pub fn installed(model: &Model) -> bool {
-    snapshot_holding(model).is_some()
+    crate::engine::external() || snapshot_holding(model).is_some()
 }
 
 pub fn bytes_on_disc(model: &Model) -> u64 {

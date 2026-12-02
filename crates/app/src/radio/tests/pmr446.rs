@@ -19,9 +19,12 @@ fn a_handheld_on_pmr446_arrives_as_words() {
         eprintln!("skipping: pmr446_test_446.0M_512k.cs8 absent, run testdata/fetch.sh");
         return;
     };
-    let dir = crate::chain::default_model_dir();
-    if !dir.join("config.json").exists() {
-        eprintln!("skipping: no whisper model in {}", dir.display());
+    if let Some(why) = speech::missing() {
+        eprintln!("skipping: no speech engine: {why}");
+        return;
+    }
+    if !speech::installed(speech::model_or_default(speech::DEFAULT_MODEL)) {
+        eprintln!("skipping: no whisper model in {}", speech::hub_dir().display());
         return;
     }
     pmr446_reads_as_words(&buf, false);
@@ -34,9 +37,12 @@ fn a_handheld_on_pmr446_arrives_as_the_same_words_through_noise_reduction() {
         eprintln!("skipping: pmr446_test_446.0M_512k.cs8 absent, run testdata/fetch.sh");
         return;
     };
-    let dir = crate::chain::default_model_dir();
-    if !dir.join("config.json").exists() {
-        eprintln!("skipping: no whisper model in {}", dir.display());
+    if let Some(why) = speech::missing() {
+        eprintln!("skipping: no speech engine: {why}");
+        return;
+    }
+    if !speech::installed(speech::model_or_default(speech::DEFAULT_MODEL)) {
+        eprintln!("skipping: no whisper model in {}", speech::hub_dir().display());
         return;
     }
     pmr446_reads_as_words(&buf, true);

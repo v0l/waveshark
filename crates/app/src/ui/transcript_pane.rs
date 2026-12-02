@@ -393,8 +393,11 @@ impl Transcript<'_> {
                     // for somebody to key up: the model is fetched and
                     // loaded by the first speech worth reading, and that may
                     // be an hour away.
+                    if let Some(why) = &e.missing_engine {
+                        Line::new().value(why).tint(theme::READOUT).wrapped(ui);
+                    }
                     let cold = matches!(e.health.state, ModelState::Cold | ModelState::Failed(_));
-                    if cold {
+                    if cold && e.missing_engine.is_none() {
                         ui.horizontal(|ui| {
                             let label = if e.health.present {
                                 "Load the model now"

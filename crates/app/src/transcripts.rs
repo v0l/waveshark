@@ -30,7 +30,7 @@
 //! model given the whole sentence punctuates and corrects what it guessed
 //! from half of it.
 //!
-//! Nothing is held for longer than the model's own window ([`stt::WINDOW_S`],
+//! Nothing is held for longer than the model's own window ([`speech::WINDOW_S`],
 //! thirty seconds). A repeater left keyed used to grow one buffer until it
 //! hit a two-minute cap, and every partial re-read all of it: ninety seconds
 //! held meant three windows decoded every two seconds, for one line that had
@@ -69,7 +69,7 @@ const FLOOR: f32 = 0.004;
 /// cannot be read in one pass, and paying for the whole of it again on every
 /// partial.
 #[cfg(feature = "stt")]
-const HOLD_S: f64 = stt::WINDOW_S;
+const HOLD_S: f64 = speech::WINDOW_S;
 #[cfg(not(feature = "stt"))]
 const HOLD_S: f64 = 30.0;
 
@@ -343,6 +343,7 @@ pub struct Engine {
     /// settings name one. The local model, its device and its files are then
     /// not what is running and are not worth showing.
     pub reading_on: Option<String>,
+    pub missing_engine: Option<String>,
 }
 
 /// What the thread holding the model reports about it, written there and
@@ -463,21 +464,10 @@ pub struct LiveTranscribeNode {
     /// takes effect on the next over rather than at the next restart.
     #[cfg(feature = "stt")]
     reading_on: Option<String>,
-    /// The models directory; each model has a directory of its own in it.
-    #[cfg(feature = "stt")]
-    root: std::path::PathBuf,
-    /// A directory named outright, which wins over root and model. What a
-    /// test hands the node so it reads whatever is there.
-    #[cfg(feature = "stt")]
-    explicit_dir: Option<std::path::PathBuf>,
     #[cfg(feature = "stt")]
     model_id: String,
     #[cfg(feature = "stt")]
-    device: stt::DeviceChoice,
-    /// What is on disc under `root`, read when something changes rather
-    /// than every time a pane asks.
-    #[cfg(feature = "stt")]
-    installed: Vec<String>,
+    device: String,
     #[cfg(feature = "stt")]
     reported: bool,
     /// What the model is doing, written by the thread that has it.
@@ -487,20 +477,14 @@ pub struct LiveTranscribeNode {
 
 #[cfg(feature = "stt")]
 impl Health {
-    /// Record what is on disc, or that nothing is.
-    fn describe(&mut self, files: Option<&stt::Files>) {
-        self.present = files.is_some();
-        self.bytes = files.map(|f| f.bytes()).unwrap_or(0);
-        self.weights = files
-            .and_then(|f| f.weights.file_name().map(|n| n.to_string_lossy().into_owned()))
-            .unwrap_or_default();
-        self.flavour = match files.map(|f| (f.family, f.flavour)) {
-            Some((stt::Family::Qwen3Asr, _)) => "Qwen3-ASR, multilingual".into(),
-            Some((stt::Family::Whisper, stt::Flavour::English)) => "Whisper, English only".into(),
-            Some((stt::Family::Whisper, stt::Flavour::Multilingual)) => {
-                "Whisper, multilingual".into()
-            }
-            None => String::new(),
+    fn describe(&mut self, model: &speech::Model) {
+        self.present = speech::installed(model);
+        self.bytes = speech::bytes_on_disc(model);
+        self.weights = if self.present { "model.safetensors".into() } else { String::new() };
+        self.flavour = match (self.present, model.english_only) {
+            (false, _) => String::new(),
+            (true, true) => "Whisper, English only".into(),
+            (true, false) => "Whisper, multilingual".into(),
         };
     }
 }
@@ -530,15 +514,9 @@ impl LiveTranscribeNode {
             #[cfg(feature = "stt")]
             reading_on: None,
             #[cfg(feature = "stt")]
-            root: std::path::PathBuf::new(),
+            model_id: speech::DEFAULT_MODEL.to_string(),
             #[cfg(feature = "stt")]
-            explicit_dir: None,
-            #[cfg(feature = "stt")]
-            model_id: stt::DEFAULT_MODEL.to_string(),
-            #[cfg(feature = "stt")]
-            device: stt::DeviceChoice::Auto,
-            #[cfg(feature = "stt")]
-            installed: Vec::new(),
+            device: "auto".to_string(),
             #[cfg(feature = "stt")]
             reported: false,
             #[cfg(feature = "stt")]
@@ -546,60 +524,28 @@ impl LiveTranscribeNode {
         }
     }
 
-    /// Read whatever model is in one directory, whatever it is called.
     #[cfg(feature = "stt")]
-    pub fn in_dir(mut self, dir: impl Into<std::path::PathBuf>) -> Self {
-        self.explicit_dir = Some(dir.into());
-        self.look();
-        self
+    fn chosen(&self) -> &'static speech::Model {
+        speech::model_or_default(&self.model_id)
     }
 
-    /// Keep models under `root`, one directory each.
-    #[cfg(feature = "stt")]
-    pub fn under(mut self, root: impl Into<std::path::PathBuf>) -> Self {
-        self.root = root.into();
-        self.look();
-        self
-    }
-
-    /// Where the chosen model's files are, or would be fetched to.
-    #[cfg(feature = "stt")]
-    fn dir(&self) -> std::path::PathBuf {
-        match &self.explicit_dir {
-            Some(d) => d.clone(),
-            None => stt::model_dir(&self.root, &self.model_id),
-        }
-    }
-
-    /// The catalogue and what is on disc beside it, for the pick list.
     #[cfg(feature = "stt")]
     fn models(&self) -> Vec<ModelChoice> {
-        let here = &self.installed;
-        let mut out: Vec<ModelChoice> = stt::MODELS
+        speech::MODELS
             .iter()
             .map(|m| ModelChoice {
                 id: m.id.to_string(),
                 label: m.label.to_string(),
                 bytes: m.mb as u64 * 1_000_000,
-                present: here.iter().any(|h| h == m.id),
+                present: speech::installed(m),
             })
-            .collect();
-        for h in here {
-            if !out.iter().any(|m| m.id == *h) {
-                out.push(ModelChoice { id: h.clone(), label: h.clone(), bytes: 0, present: true });
-            }
-        }
-        out
+            .collect()
     }
 
-    /// Whether a model is on disc where this node would look, and how large
-    /// it is. Three stats, taken when the directory changes rather than per
-    /// block.
     #[cfg(feature = "stt")]
     fn look(&mut self) {
-        self.installed = stt::installed(&self.root);
-        let mut h = self.health.lock();
-        h.describe(stt::Files::in_dir(self.dir()).ok().as_ref());
+        let model = self.chosen();
+        self.health.lock().describe(model);
     }
 
     /// Forget the loaded model, so the next thing worth reading loads the
@@ -633,12 +579,13 @@ impl LiveTranscribeNode {
         #[cfg(feature = "stt")]
         {
             e.model = self.model_id.clone();
-            e.label = stt::label_of(&self.model_id);
-            e.repo = stt::repo_of(&self.model_id);
-            e.dir = self.dir().display().to_string();
+            e.label = self.chosen().label.to_string();
+            e.repo = self.chosen().repo.to_string();
+            e.dir = speech::hub_dir().display().to_string();
             e.models = self.models();
-            e.device_choice = self.device.id();
-            e.devices = stt::devices().into_iter().map(|d| (d.choice.id(), d.label)).collect();
+            e.device_choice = self.device.clone();
+            e.devices = speech::devices();
+            e.missing_engine = speech::missing();
             e.health = self.health.lock().clone();
         }
         e
@@ -653,8 +600,8 @@ impl LiveTranscribeNode {
     }
 
     #[cfg(feature = "stt")]
-    pub fn on(mut self, device: stt::DeviceChoice) -> Self {
-        self.device = device;
+    pub fn on(mut self, device: &str) -> Self {
+        self.device = device.to_string();
         self
     }
 
@@ -803,12 +750,8 @@ mod work {
                             .ok()?;
                     }
                     None => {
-                        let dir = self.dir();
-                        let repo = stt::repo_of(&self.model_id);
-                        let device = self.device;
-                        thread
-                            .spawn(move || run(dir, repo, device, health, log, jobs_rx, done_tx))
-                            .ok()?;
+                        let model = self.chosen();
+                        thread.spawn(move || run(model, health, log, jobs_rx, done_tx)).ok()?;
                     }
                 }
                 self.worker = Some(Worker { jobs: jobs_tx, done: done_rx });
@@ -1071,51 +1014,46 @@ mod work {
     }
 
     fn run(
-        dir: std::path::PathBuf,
-        repo: String,
-        choice: stt::DeviceChoice,
+        model: &'static speech::Model,
         health: std::sync::Arc<parking_lot::Mutex<Health>>,
         log: SharedLog,
         jobs: Receiver<Job>,
         done: Sender<Done>,
     ) {
-        let have = stt::Files::in_dir(&dir).is_ok();
-        health.lock().state = if have { ModelState::Loading } else { ModelState::Fetching };
-        let mut label = String::new();
-        let mut note = String::new();
-        let files = stt::ensure_with(&repo, &dir, &mut |p| {
-            let mut h = health.lock();
-            h.fetch = Fetch {
-                file: p.file.clone(),
-                done: p.done,
-                total: p.total,
-                files_done: p.files_done,
-                files: p.files,
-            };
-        })
-        .inspect(|f| {
-            let mut h = health.lock();
-            h.describe(Some(f));
-            h.state = ModelState::Loading;
-        });
-        let loaded = files.and_then(|f| {
-            stt::Engine::load_on(&f, choice, None).map(|(m, on, why)| {
-                label = on;
-                note = why;
-                m
+        health.lock().state =
+            if speech::installed(model) { ModelState::Loading } else { ModelState::Fetching };
+        let loaded = match speech::missing() {
+            Some(why) => Err(why),
+            None => speech::fetch(model, &mut |p| {
+                let mut h = health.lock();
+                h.fetch = Fetch {
+                    file: p.file.clone(),
+                    done: p.done,
+                    total: p.total,
+                    files_done: p.files_done,
+                    files: p.files,
+                };
             })
+            .map_err(|e| e.to_string()),
+        }
+        .and_then(|_| {
+            let mut h = health.lock();
+            h.describe(model);
+            h.state = ModelState::Loading;
+            drop(h);
+            speech::acquire(&[model]).map_err(|e| e.to_string())
         });
-        let mut model = match loaded {
-            Ok(m) => {
+        let engine = match loaded {
+            Ok(held) => {
                 let mut h = health.lock();
                 h.state = ModelState::Ready;
-                h.device = label;
-                h.note = note;
+                h.device = speech::where_it_runs(&held.client);
+                h.fetch = Fetch::default();
                 drop(h);
-                m
+                held
             }
             Err(e) => {
-                let msg = format!("{}: {e}", stt::label_of(&repo));
+                let msg = format!("{}: {e}", model.label);
                 health.lock().state = ModelState::Failed(msg.clone());
                 while let Ok(job) = jobs.recv() {
                     let _ = done.send(Done {
@@ -1128,6 +1066,8 @@ mod work {
                 return;
             }
         };
+        let options =
+            speech::TranscribeOptions { model: Some(model.repo.to_string()), ..Default::default() };
         // What the model is handed, as files, when asked. The one way to
         // tell a model that reads nothing from audio that has nothing in it.
         let dump = std::env::var_os("WAVESHARK_DUMP_STT").map(std::path::PathBuf::from);
@@ -1142,7 +1082,10 @@ mod work {
                 dumped += 1;
             }
             let started = Instant::now();
-            let result = model.transcribe(&job.pcm, job.rate);
+            let result = engine.client.transcribe(
+                &crate::mix::wav_bytes(&common::Speech { pcm: job.pcm.clone(), rate: job.rate }),
+                &options,
+            );
             {
                 let mut h = health.lock();
                 h.reads += 1;
@@ -1164,11 +1107,11 @@ mod work {
                             seconds,
                             text,
                             settled: job.settled,
-                            confidence: t.avg_logprob() as f32,
-                            credible: t.credible(),
+                            confidence: 0.0,
+                            credible: true,
                         });
                     }
-                    Ok(t.speech())
+                    Ok(!t.text.trim().is_empty())
                 }
                 Err(e) => Err(common::Error::other(format!("{e}"))),
             };
@@ -1280,10 +1223,10 @@ impl Simple for LiveTranscribeNode {
                 Param::choice("model", at, models.into_iter().map(|m| m.label).collect())
                     .label("Model"),
             );
-            let devices = stt::devices();
-            let at = devices.iter().position(|d| d.choice == self.device).unwrap_or(0);
+            let devices = speech::devices();
+            let at = devices.iter().position(|d| d.0 == self.device).unwrap_or(0);
             out.push(
-                Param::choice("device", at, devices.into_iter().map(|d| d.label).collect())
+                Param::choice("device", at, devices.into_iter().map(|d| d.1).collect())
                     .label("Run on"),
             );
         }
@@ -1296,15 +1239,7 @@ impl Simple for LiveTranscribeNode {
             "deaf" => self.deaf = v.as_bool().unwrap_or(self.deaf),
             "min_speech_s" => self.min_speech_s = v.as_f64().unwrap_or(self.min_speech_s),
             #[cfg(feature = "stt")]
-            "root" => {
-                self.root = std::path::PathBuf::from(v.as_str().unwrap_or_default());
-                self.look();
-            }
-            #[cfg(feature = "stt")]
-            "dir" => {
-                self.explicit_dir = v.as_str().filter(|s| !s.is_empty()).map(Into::into);
-                self.look();
-            }
+            "root" | "dir" => {}
             #[cfg(feature = "stt")]
             "model" => {
                 let id = match &v {
@@ -1319,8 +1254,8 @@ impl Simple for LiveTranscribeNode {
             #[cfg(feature = "stt")]
             "device" => {
                 let choice = match &v {
-                    ParamValue::Choice(i) => stt::devices().get(*i).map(|d| d.choice),
-                    _ => v.as_str().map(stt::DeviceChoice::parse),
+                    ParamValue::Choice(i) => speech::devices().get(*i).map(|d| d.0.clone()),
+                    _ => v.as_str().map(str::to_string),
                 };
                 if let Some(c) = choice.filter(|c| *c != self.device) {
                     self.device = c;
@@ -1572,24 +1507,67 @@ mod tests {
     /// text out of the log. Skipped without a model, since fetching one is
     /// not something a test should do to somebody's machine.
     #[cfg(feature = "stt")]
+    fn fake_engine() {
+        use std::io::{Read, Write};
+        static URL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        let url = URL.get_or_init(|| {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+            let url = format!("http://{}", listener.local_addr().unwrap());
+            std::thread::spawn(move || {
+                for stream in listener.incoming().flatten() {
+                    std::thread::spawn(move || {
+                        let mut s = stream;
+                        let mut head = Vec::new();
+                        let mut byte = [0u8; 1];
+                        while !head.ends_with(b"\r\n\r\n") {
+                            if s.read(&mut byte).unwrap_or(0) == 0 {
+                                return;
+                            }
+                            head.push(byte[0]);
+                        }
+                        let head = String::from_utf8_lossy(&head).to_string();
+                        let length = head
+                            .lines()
+                            .find_map(|l| {
+                                l.to_lowercase()
+                                    .strip_prefix("content-length:")
+                                    .and_then(|v| v.trim().parse::<usize>().ok())
+                            })
+                            .unwrap_or(0);
+                        let mut body = vec![0u8; length];
+                        let _ = s.read_exact(&mut body);
+                        let path = head.split(' ').nth(1).unwrap_or_default();
+                        let answer = match path {
+                            "/health" => r#"{"status":"ok"}"#,
+                            "/v1/audio/status" => {
+                                r#"{"device":"GPU","reading_on":"the fake card","speaking_on":null}"#
+                            }
+                            "/v1/audio/transcriptions" => {
+                                r#"{"text":"My fellow Americans, ask what your country can do for you.","language":"en","duration":3.0,"segments":[]}"#
+                            }
+                            _ => "{}",
+                        };
+                        let _ = write!(
+                            s,
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}",
+                            answer.len()
+                        );
+                    });
+                }
+            });
+            url
+        });
+        speech::point_at(Some(url));
+    }
+
+    #[cfg(feature = "stt")]
     #[test]
     fn speech_arrives_as_text_in_the_log() {
-        // A wav of somebody talking, named by `WAVESHARK_TEST_WAV`. Not in
-        // the corpus: that holds IQ a decoder is asserted against, and this
-        // is a sanity check on the path from a voice block to a line of text.
-        let dir = crate::chain::default_model_dir();
-        let named = std::env::var("WAVESHARK_TEST_WAV").unwrap_or_else(|_| "/tmp/jfk.wav".into());
-        let wav = std::path::Path::new(&named);
-        if !dir.join("config.json").exists() || !wav.exists() {
-            println!("no model in {} or no {named}; skipping", dir.display());
-            return;
-        }
-        let r = hound::WavReader::open(wav).expect("the wav");
-        let rate = r.spec().sample_rate as f64;
-        let pcm: Vec<f32> =
-            r.into_samples::<i16>().filter_map(|s| s.ok()).map(|s| s as f32 / 32768.0).collect();
+        let rate = 8_000.0;
+        let pcm: Vec<f32> = vec![0.2; (rate * 3.0) as usize];
+        fake_engine();
 
-        let mut n = LiveTranscribeNode::new().in_dir(&dir).into_log(Default::default());
+        let mut n = LiveTranscribeNode::new().into_log(Default::default());
         let mut events = Vec::new();
         let tags = Vec::new();
         let mut new_tags = Vec::new();
@@ -1650,19 +1628,11 @@ mod tests {
     #[cfg(feature = "stt")]
     #[test]
     fn a_reading_outlives_the_node_that_asked_for_it() {
-        let dir = crate::chain::default_model_dir();
-        let named = std::env::var("WAVESHARK_TEST_WAV").unwrap_or_else(|_| "/tmp/jfk.wav".into());
-        let wav = std::path::Path::new(&named);
-        if !dir.join("config.json").exists() || !wav.exists() {
-            println!("no model in {} or no {named}; skipping", dir.display());
-            return;
-        }
-        let r = hound::WavReader::open(wav).expect("the wav");
-        let rate = r.spec().sample_rate as f64;
-        let pcm: Vec<f32> =
-            r.into_samples::<i16>().filter_map(|s| s.ok()).map(|s| s as f32 / 32768.0).collect();
+        let rate = 8_000.0;
+        let pcm: Vec<f32> = vec![0.2; (rate * 3.0) as usize];
+        fake_engine();
         let log: SharedLog = Default::default();
-        let mut n = LiveTranscribeNode::new().in_dir(&dir).into_log(log.clone());
+        let mut n = LiveTranscribeNode::new().into_log(log.clone());
         // The model up first, so the read below is the model reading and
         // not the model loading.
         n.set_param("load", ParamValue::Bool(true)).unwrap();
@@ -1779,18 +1749,13 @@ mod tests {
     #[cfg(feature = "stt")]
     #[test]
     fn the_model_loads_on_request_and_says_where_it_is_running() {
-        let dir = crate::chain::default_model_dir();
-        if !dir.join("config.json").exists() {
-            println!("no model in {}; skipping", dir.display());
-            return;
-        }
-        let mut n = LiveTranscribeNode::new().in_dir(&dir);
+        fake_engine();
+        let mut n = LiveTranscribeNode::new().model(speech::DEFAULT_MODEL);
         let cold = n.engine();
         assert_eq!(cold.health.state, ModelState::Cold);
-        assert!(cold.health.present, "the files are in {}", dir.display());
-        assert!(cold.health.bytes > 0);
-        assert!(!cold.health.weights.is_empty(), "what is on disc is not named");
+        assert!(cold.health.present);
         assert_eq!(cold.health.reads, 0);
+        assert_eq!(cold.missing_engine, None);
 
         n.set_param("load", ParamValue::Bool(true)).unwrap();
         let waited = common::time::Instant::now();
@@ -1799,11 +1764,7 @@ mod tests {
         }
         let up = n.engine();
         assert_eq!(up.health.state, ModelState::Ready, "the model never loaded");
-        assert!(
-            ["CPU", "GPU", "Metal"].iter().any(|d| up.health.device.starts_with(d)),
-            "running on {:?}",
-            up.health.device
-        );
+        assert_eq!(up.health.device, "the fake card");
     }
 
     /// A run of speech that fills the window is cut where it is quietest, so

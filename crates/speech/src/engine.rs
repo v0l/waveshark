@@ -26,6 +26,10 @@ fn state() -> &'static Mutex<State> {
     S.get_or_init(Default::default)
 }
 
+pub fn forget() {
+    state().lock().running = None;
+}
+
 pub fn point_at(url: Option<&str>) {
     let mut s = state().lock();
     s.endpoint = url.map(str::to_string);
@@ -38,6 +42,10 @@ fn endpoint() -> Option<String> {
         .endpoint
         .clone()
         .or_else(|| std::env::var(ENDPOINT_ENV).ok().filter(|u| !u.trim().is_empty()))
+}
+
+pub fn external() -> bool {
+    endpoint().is_some()
 }
 
 pub fn missing() -> Option<String> {
@@ -67,10 +75,8 @@ pub fn acquire(models: &[&Model]) -> Result<Held, Error> {
         }
     }
     s.running = None;
-    let managed = Arc::new(Managed::start(&ManagedOptions {
-        models: all.clone(),
-        ..Default::default()
-    })?);
+    let managed =
+        Arc::new(Managed::start(&ManagedOptions { models: all.clone(), ..Default::default() })?);
     let held = Held { client: managed.client().clone(), _managed: Some(managed.clone()) };
     s.running = Some(Running { managed, models: all });
     Ok(held)
@@ -78,10 +84,9 @@ pub fn acquire(models: &[&Model]) -> Result<Held, Error> {
 
 pub fn where_it_runs(client: &Client) -> String {
     match client.status() {
-        Ok(s) if s.reading_on.is_some() || s.speaking_on.is_some() => s
-            .reading_on
-            .or(s.speaking_on)
-            .unwrap_or_else(|| s.device.clone()),
+        Ok(s) if s.reading_on.is_some() || s.speaking_on.is_some() => {
+            s.reading_on.or(s.speaking_on).unwrap_or_else(|| s.device.clone())
+        }
         Ok(s) if !s.device.is_empty() => s.device,
         _ => "speech engine".to_string(),
     }

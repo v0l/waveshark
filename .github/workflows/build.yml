@@ -22,13 +22,6 @@ jobs:
           # and a newer image would link a soname the machine running the
           # binary has to have as well. So a released Linux binary decodes a
           # multiplex and shows no pictures; a build from source shows them.
-          # CUDA is in the build rather than beside it. The patched candle in
-          # the root manifest loads the CUDA libraries at run time, so this
-          # one binary starts on a machine with no card and says it has no
-          # device; with a card and the CUDA 12 runtime it reads speech on
-          # the GPU. The toolkit is needed to build the kernels, not to run
-          # them.
-          #
           # No ffmpeg: this image's is 4.4 and ffmpeg-sys wants 5.1 or newer,
           # and a newer image would link a soname the machine running the
           # binary has to have as well. So a released Linux binary decodes a
@@ -36,14 +29,11 @@ jobs:
           - name: linux-x86_64
             os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            features: --no-default-features --features native,limesdr,stt,cuda,mcp,agent,sandbox
-            cuda: '12.8.1'
+            features: --no-default-features --features native,limesdr,stt,mcp,agent,sandbox
             installers: deb,rpm
           # A Raspberry Pi 4 or 5 on a 64-bit system, built native on GitHub's
           # own arm64 runner rather than cross-compiled, so the egui and USB
-          # -sys crates find real headers. No CUDA: there is no card on these
-          # boards and no aarch64 toolkit to build the kernels with, so speech
-          # is read on the CPU. 22.04 is glibc 2.35, which Raspberry Pi OS
+          # -sys crates find real headers. 22.04 is glibc 2.35, which Raspberry Pi OS
           # bookworm (2.36) satisfies and bullseye (2.31) does not; bullseye
           # builds from source.
           - name: linux-arm64
@@ -53,8 +43,7 @@ jobs:
             installers: deb,rpm
           # Apple silicon only. The Intel runners are on their way out and
           # nobody has an Intel Mac to check the result on, and a binary
-          # nobody has started is not a release asset. No CUDA here: a Mac
-          # reads speech on Metal, which `stt` turns on by itself.
+          # nobody has started is not a release asset.
           - name: macos-arm64
             os: macos-15
             target: aarch64-apple-darwin
@@ -63,8 +52,7 @@ jobs:
           - name: windows-x86_64
             os: windows-2022
             target: x86_64-pc-windows-msvc
-            features: --no-default-features --features native,limesdr,stt,cuda,mcp,agent,sandbox
-            cuda: '12.8.1'
+            features: --no-default-features --features native,limesdr,stt,mcp,agent,sandbox
             installers: msi
 
     steps:
@@ -89,40 +77,6 @@ jobs:
       - name: macOS libraries
         if: runner.os == 'macOS'
         run: brew install limesuite pkg-config ffmpeg
-
-      # The toolkit, where the job builds for a card. Network on Linux
-      # installs only the packages named; the Windows installer takes
-      # component names instead. The runner has no card, so the compute
-      # capability is given: 8.0 is Ampere, and PTX for it is finished by
-      # the driver on anything since. Not 7.5: candle's shim for pre-Ampere
-      # half precision collides with the same functions in CUDA 12.8's own
-      # headers, and the build stops in compatibility.cuh.
-      - uses: Jimver/cuda-toolkit@v0.2.36
-        if: matrix.cuda && runner.os == 'Linux'
-        with:
-          cuda: ${{ matrix.cuda }}
-          method: network
-          sub-packages: '["nvcc", "cudart-dev", "cccl", "crt", "nvrtc-dev", "driver-dev"]'
-          non-cuda-sub-packages: '["libcublas-dev", "libcurand-dev"]'
-          log-file-suffix: '${{ matrix.name }}.txt'
-      - uses: Jimver/cuda-toolkit@v0.2.36
-        if: matrix.cuda && runner.os == 'Windows'
-        with:
-          cuda: ${{ matrix.cuda }}
-          method: local
-          # Windows names differ from Linux's and the installer refuses the
-          # whole list over one it does not know: there is no cccl package
-          # here, its headers come with nvcc, and nvrtc_dev has an underscore.
-          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "curand", "curand_dev", "nvrtc", "nvrtc_dev", "visual_studio_integration"]'
-          log-file-suffix: '${{ matrix.name }}.txt'
-      - name: Compute capability for the kernels
-        if: matrix.cuda
-        shell: bash
-        run: echo "CUDA_COMPUTE_CAP=80" >> "$GITHUB_ENV"
-      # nvcc drives cl.exe, which the runner has but does not put on the
-      # PATH until a developer shell is opened.
-      - uses: ilammy/msvc-dev-cmd@v1
-        if: matrix.cuda && runner.os == 'Windows'
 
       - uses: dtolnay/rust-toolchain@stable
         with:

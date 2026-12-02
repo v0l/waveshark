@@ -32,16 +32,23 @@ fn scan_for_modems() -> crate::ui::state::ModemScan {
 #[cfg(feature = "tts")]
 fn local_voice_lamp(c: &crate::agent::config::Config) -> String {
     let name = match c.voice_local.trim() {
-        "" => tts::DEFAULT_VOICE,
+        "" => speech::DEFAULT_VOICE,
         n => n,
     };
-    let dir = match c.voice_dir.trim() {
-        "" => tts::default_dir(),
-        d => std::path::PathBuf::from(d),
-    };
-    match tts::Files::in_dir(&dir, name) {
-        Ok(f) => format!("{}, {:.0} MB on disc", tts::label_of(name), f.bytes() as f64 / 1e6),
-        Err(_) => format!("{}, 330 MB to fetch on the first over", tts::label_of(name)),
+    let model = &speech::SPEAKER;
+    match speech::installed(model) {
+        true => format!(
+            "{} in {}, {:.0} MB on disc",
+            speech::voice_label(name),
+            model.label,
+            speech::bytes_on_disc(model) as f64 / 1e6
+        ),
+        false => format!(
+            "{} in {}, {} MB to fetch on the first over",
+            speech::voice_label(name),
+            model.label,
+            model.mb
+        ),
     }
 }
 
@@ -54,7 +61,7 @@ fn local_voice_lamp(_: &crate::agent::config::Config) -> String {
 fn voice_dir_hint() -> String {
     #[cfg(feature = "tts")]
     {
-        tts::default_dir().display().to_string()
+        speech::hub_dir().display().to_string()
     }
     #[cfg(not(feature = "tts"))]
     {
@@ -67,28 +74,8 @@ fn voice_dir_hint() -> String {
 /// same reason the transcriber has one, and English only, because the
 /// dictionary that turns words into phonemes here is English.
 #[cfg(feature = "tts")]
-fn voices(dir: &str) -> Vec<(String, String)> {
-    let root = match dir.trim() {
-        "" => tts::default_dir(),
-        d => std::path::PathBuf::from(d),
-    };
-    let here = tts::installed(&root);
-    let mut out: Vec<(String, String)> = tts::VOICES
-        .iter()
-        .map(|v| {
-            let mark = match here.iter().any(|h| h == v.id) {
-                true => " (on disc)",
-                false => "",
-            };
-            (v.id.to_string(), format!("{}{mark}", tts::label_of(v.id)))
-        })
-        .collect();
-    for id in here {
-        if tts::voice(&id).is_none() {
-            out.push((id.clone(), format!("{id} (on disc)")));
-        }
-    }
-    out
+fn voices(_dir: &str) -> Vec<(String, String)> {
+    speech::VOICES.iter().map(|v| (v.id.to_string(), v.label.to_string())).collect()
 }
 
 /// A scroll area's height as a share of the screen, so a modal with two
@@ -1327,7 +1314,7 @@ impl App {
         #[cfg(feature = "tts")]
         {
             let chosen = match c.voice_local.trim() {
-                "" => tts::DEFAULT_VOICE.to_string(),
+                "" => speech::DEFAULT_VOICE.to_string(),
                 name => name.to_string(),
             };
             row_help(
@@ -1338,7 +1325,7 @@ impl App {
                  not sound alike.",
                 |ui| {
                     egui::ComboBox::from_id_salt("voice_local")
-                        .selected_text(tts::label_of(&chosen))
+                        .selected_text(speech::voice_label(&chosen))
                         .width(300.0)
                         .show_ui(ui, |ui| {
                             for (id, label) in voices(&c.voice_dir) {
@@ -1350,32 +1337,10 @@ impl App {
                         });
                 },
             );
-            hint(ui, "Kokoro, 82 million parameters, ahead of real time on a processor.");
-            row_help(
-                ui,
-                "run on",
-                "Auto takes the fastest that will hold the weights and falls back to the CPU, \
-                 saying so. A card picked by name fails rather than falling back.",
-                |ui| {
-                    let want = tts::DeviceChoice::parse(&c.voice_device).id();
-                    egui::ComboBox::from_id_salt("voice_device")
-                        .selected_text(
-                            tts::devices()
-                                .into_iter()
-                                .find(|(id, _)| *id == want)
-                                .map(|(_, l)| l)
-                                .unwrap_or_else(|| want.clone()),
-                        )
-                        .width(300.0)
-                        .show_ui(ui, |ui| {
-                            for (id, label) in tts::devices() {
-                                if ui.selectable_label(want == id, label).clicked() {
-                                    c.voice_device = id;
-                                }
-                            }
-                        });
-                },
-            );
+            hint(ui, "Phonon, 31 million parameters, run by the inference-bench engine.");
+            if let Some(why) = speech::missing() {
+                panel::status(ui, false, &why);
+            }
         }
         row_help(
             ui,
