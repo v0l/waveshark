@@ -202,6 +202,10 @@ section = "hamradio"
 # driven by the tree's own USB driver, so none of those is named here.
 depends = ["libasound2 | libasound2t64"]
 
+[package.metadata.packager.deb.files]
+"../../packaging/linux/60-waveshark.rules" = "lib/udev/rules.d/60-waveshark.rules"
+"../../packaging/linux/waveshark-blacklist.conf" = "etc/modprobe.d/waveshark-blacklist.conf"
+
 [package.metadata.generate-rpm]
 name = "waveshark"
 assets = [
@@ -209,6 +213,8 @@ assets = [
     { source = "crates/app/waveshark.desktop", dest = "/usr/share/applications/waveshark.desktop", mode = "644" },
     { source = "assets/logo/waveshark-icon.png", dest = "/usr/share/icons/hicolor/512x512/apps/waveshark.png", mode = "644" },
     { source = "LICENSE", dest = "/usr/share/doc/waveshark/LICENSE", mode = "644" },
+    { source = "packaging/linux/60-waveshark.rules", dest = "/usr/lib/udev/rules.d/60-waveshark.rules", mode = "644" },
+    { source = "packaging/linux/waveshark-blacklist.conf", dest = "/etc/modprobe.d/waveshark-blacklist.conf", mode = "644" },
 ]
 # ldd on the build machine would name Debian's sonames, so the dependencies
 # are the Fedora package names instead.

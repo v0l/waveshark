@@ -1,0 +1,14 @@
+ACTION!="add|change", GOTO="waveshark_end"
+SUBSYSTEM!="usb", GOTO="waveshark_end"
+ENV{DEVTYPE}!="usb_device", GOTO="waveshark_end"
+
+ATTR{idVendor}=="0bda", ATTR{idProduct}=="2832", ENV{ID_SOFTWARE_RADIO}="1", MODE="0660", TAG+="uaccess"
+ATTR{idVendor}=="0bda", ATTR{idProduct}=="2838", ENV{ID_SOFTWARE_RADIO}="1", MODE="0660", TAG+="uaccess"
+ATTR{idVendor}=="1d50", ATTR{idProduct}=="8667", ENV{ID_SOFTWARE_RADIO}="1", MODE="0660", TAG+="uaccess"
+ATTR{idVendor}=="1d50", ATTR{idProduct}=="6089", ENV{ID_SOFTWARE_RADIO}="1", MODE="0660", TAG+="uaccess"
+ATTR{idVendor}=="1d50", ATTR{idProduct}=="604b", ENV{ID_SOFTWARE_RADIO}="1", MODE="0660", TAG+="uaccess"
+ATTR{idVendor}=="1d50", ATTR{idProduct}=="cc15", ENV{ID_SOFTWARE_RADIO}="1", MODE="0660", TAG+="uaccess"
+ATTR{idVendor}=="1d50", ATTR{idProduct}=="60a1", ENV{ID_SOFTWARE_RADIO}="1", MODE="0660", TAG+="uaccess"
+ATTR{idVendor}=="03eb", ATTR{idProduct}=="800c", ENV{ID_SOFTWARE_RADIO}="1", MODE="0660", TAG+="uaccess"
+
+LABEL="waveshark_end"

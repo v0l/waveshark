@@ -546,6 +546,28 @@ mod tests {
     use super::*;
     use common::SampleFormat::Cs16;
 
+    #[cfg(all(feature = "rtlsdr", feature = "hackrf", feature = "airspy"))]
+    fn rule_ids() -> std::collections::BTreeSet<(u16, u16)> {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packaging/linux/60-waveshark.rules");
+        let text = std::fs::read_to_string(path).unwrap();
+        let quoted = |line: &str, key: &str| {
+            let at = line.find(key)? + key.len();
+            let hex = line[at..].strip_prefix("}==\"")?.split('"').next()?;
+            u16::from_str_radix(hex, 16).ok()
+        };
+        text.lines()
+            .filter_map(|l| Some((quoted(l, "idVendor")?, quoted(l, "idProduct")?)))
+            .collect()
+    }
+
+    #[cfg(all(feature = "rtlsdr", feature = "hackrf", feature = "airspy"))]
+    #[test]
+    fn the_udev_rules_name_exactly_the_usb_ids_the_drivers_open() {
+        let drivers: std::collections::BTreeSet<(u16, u16)> = usb_ids().into_iter().collect();
+        assert_eq!(drivers.len(), 8, "RTL-SDR 3, HackRF 3, Airspy 2: {drivers:x?}");
+        assert_eq!(rule_ids(), drivers, "packaging/linux/60-waveshark.rules and the drivers differ");
+    }
+
     #[test]
     fn spans_respect_what_the_device_can_do() {
         // An RTL-SDR cannot do 8 MS/s and a HackRF cannot do 250 kS/s.

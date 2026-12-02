@@ -9,6 +9,10 @@ the code is in the commit log.
 
 ## [Unreleased]
 
+### Added
+
+- Linux udev rules and a `dvb_usb_rtl28xxu` blacklist for the RTL-SDR, HackRF and Airspy, installed by the packages.
+
 ### Changed
 
 - Speech through the inference-bench engine: Whisper reads and Phonon speaks, replacing the built in Whisper, Qwen3-ASR and Kokoro. Without the engine the receiver runs and says what to install.

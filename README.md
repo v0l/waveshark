@@ -71,8 +71,13 @@ through wgpu, AMD and Intel included.
 
 The RTL-SDR and the Airspy are driven by the receiver's own USB driver, so no
 librtlsdr, libairspy or libairspyhf is installed or loaded. They still need
-the udev rules to be openable without root: install `rtl-sdr`, `airspy` or
-`airspyhf` yourself to get them, or write the rule by hand. On Windows
+the udev rules to be openable without root. The `.deb` and `.rpm` install
+`packaging/linux/60-waveshark.rules`, which gives the logged in user the
+device through `uaccess` with no group, and
+`packaging/linux/waveshark-blacklist.conf`, which keeps `dvb_usb_rtl28xxu`
+from claiming the RTL-SDR. From the source archive, copy the first to
+`/etc/udev/rules.d/` and the second to `/etc/modprobe.d/`, then run
+`sudo udevadm control --reload` and replug the device. On Windows
 bind WinUSB to the RTL2832U with [Zadig](https://zadig.akeo.ie/) first or
 nothing can open the device.
 LimeSuite is opened when a LimeSDR is looked for rather than linked, so the
