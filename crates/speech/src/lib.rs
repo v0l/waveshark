@@ -7,7 +7,9 @@ pub use catalogue::{
     DEFAULT_MODEL, DEFAULT_VOICE, MODELS, Model, SPEAKER, VOICES, Voice, label_of, model,
     model_or_default, voice, voice_label,
 };
-pub use engine::{ENDPOINT_ENV, Held, acquire, devices, forget, missing, point_at, where_it_runs};
+pub use engine::{
+    ENDPOINT_ENV, Held, acquire, check, devices, forget, missing, point_at, where_it_runs,
+};
 pub use hfmodel::{Fetching, OnProgress};
 pub use inference_bench_client::{Client, Error, SpeakOptions, TranscribeOptions, Transcript};
 
