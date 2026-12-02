@@ -565,7 +565,11 @@ mod tests {
     fn the_udev_rules_name_exactly_the_usb_ids_the_drivers_open() {
         let drivers: std::collections::BTreeSet<(u16, u16)> = usb_ids().into_iter().collect();
         assert_eq!(drivers.len(), 8, "RTL-SDR 3, HackRF 3, Airspy 2: {drivers:x?}");
-        assert_eq!(rule_ids(), drivers, "packaging/linux/60-waveshark.rules and the drivers differ");
+        assert_eq!(
+            rule_ids(),
+            drivers,
+            "packaging/linux/60-waveshark.rules and the drivers differ"
+        );
     }
 
     #[test]
