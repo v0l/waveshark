@@ -8,6 +8,6 @@ description = "Speech to text and text to speech through a local inference-bench
 [dependencies]
 common.workspace = true
 hfmodel.workspace = true
-inference-bench-client = { git = "https://github.com/v0l/inference-bench", rev = "d1034fd159f77daa1b95c3917c6533c51d4db9fb" }
+inference-bench-client = { git = "https://github.com/v0l/inference-bench", rev = "93548ba37fe55023203987504af04e20350f2a10" }
 parking_lot = "0.12"
 tracing.workspace = true

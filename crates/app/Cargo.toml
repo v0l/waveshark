@@ -26,8 +26,8 @@ eframe = "0.37"
 rayon.workspace = true
 egui = "0.37"
 egui_bench = "0.10.0"
-agent-core = { git = "https://github.com/v0l/agentbench", default-features = false, rev = "8865c7f", optional = true }
-agent-ui = { git = "https://github.com/v0l/agentbench", default-features = false, rev = "8865c7f", optional = true }
+agent-core = { git = "https://github.com/v0l/agentbench", default-features = false, rev = "63bb1ec", optional = true }
+agent-ui = { git = "https://github.com/v0l/agentbench", default-features = false, rev = "63bb1ec", optional = true }
 egui-phosphor = { package = "egui-pop-phosphor", version = "0.15", default-features = false, features = ["regular"] }
 
 common.workspace = true
