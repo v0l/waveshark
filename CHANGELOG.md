@@ -20,6 +20,7 @@ the code is in the commit log.
 ### Fixed
 
 - Windows and Linux without an NVIDIA driver crashed on start; speech now runs on the CPU.
+- TETRA decryption on a GPU that is lost mid search falls back to the CPU instead of crashing.
 
 ## [0.5.5] - 2026-11-25
 

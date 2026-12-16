@@ -64,13 +64,29 @@ fn worker() -> Option<&'static Sender<Job>> {
                                 let g = tea1.get_or_insert_with(|| {
                                     GpuSearch::new().unwrap_or(GpuSearch::FALLBACK)
                                 });
-                                let _ = done.send((g.found, g.search(&frames, range, chunk)));
+                                let answer = match guarded(|| g.search(&frames, range, chunk)) {
+                                    Ok(found) => (g.found, found),
+                                    Err(lost) => {
+                                        tracing::warn!("tea1 search: {lost}, using the CPU");
+                                        *g = GpuSearch::FALLBACK;
+                                        (false, None)
+                                    }
+                                };
+                                let _ = done.send(answer);
                             }
                             Job::Ta61 { pairs, range, chunk, done } => {
                                 let g = ta61.get_or_insert_with(|| {
                                     Ta61Gpu::new().unwrap_or(Ta61Gpu::FALLBACK)
                                 });
-                                let _ = done.send((g.found, g.search(&pairs, range, chunk)));
+                                let answer = match guarded(|| g.search(&pairs, range, chunk)) {
+                                    Ok(found) => (g.found, found),
+                                    Err(lost) => {
+                                        tracing::warn!("ta61 search: {lost}");
+                                        *g = Ta61Gpu::FALLBACK;
+                                        (false, None)
+                                    }
+                                };
+                                let _ = done.send(answer);
                             }
                         }
                     }
@@ -112,6 +128,48 @@ fn block_on<F: std::future::Future>(mut fut: F) -> F::Output {
 }
 
 const MAX_FRAMES: usize = 8;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DeviceLost;
+
+impl std::fmt::Display for DeviceLost {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the GPU device was lost")
+    }
+}
+
+impl std::error::Error for DeviceLost {}
+
+pub const TDR_SECONDS: f64 = 2.0;
+const TDR_SAFETY: f64 = 8.0;
+const FIRST_DISPATCH: u32 = 1 << 16;
+
+pub fn guarded<T>(run: impl FnOnce() -> Result<T, DeviceLost>) -> Result<T, DeviceLost> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).unwrap_or(Err(DeviceLost))
+}
+
+pub struct DispatchBudget {
+    ceiling: u32,
+    next: u32,
+}
+
+impl DispatchBudget {
+    pub fn new(ceiling: u32) -> Self {
+        Self { ceiling, next: FIRST_DISPATCH.min(ceiling).max(1) }
+    }
+
+    pub fn next(&self) -> u32 {
+        self.next
+    }
+
+    pub fn record(&mut self, count: u32, took: std::time::Duration) {
+        let target = TDR_SECONDS / TDR_SAFETY;
+        let seconds = took.as_secs_f64().max(1e-6);
+        let fits = (count as f64 * target / seconds).min(self.ceiling as f64);
+        let grown = fits.min(count as f64 * 4.0);
+        self.next = (grown as u32).max(WORKGROUP).min(self.ceiling.max(1));
+    }
+}
 const MAX_KS: usize = 8;
 const WORKGROUP: u32 = 256;
 
@@ -267,9 +325,9 @@ impl GpuSearch {
         frames: &[Collision],
         range: core::ops::Range<u64>,
         chunk: u32,
-    ) -> Option<u32> {
+    ) -> Result<Option<u32>, DeviceLost> {
         if !self.found {
-            return None;
+            return Ok(None);
         }
         let device = self.device.as_ref().unwrap();
         let queue = self.queue.as_ref().unwrap();
@@ -313,9 +371,10 @@ impl GpuSearch {
             mapped_at_creation: false,
         });
 
+        let mut budget = DispatchBudget::new(chunk);
         let mut at = range.start;
         while at < range.end {
-            let count = ((range.end - at).min(chunk as u64)) as u32;
+            let count = ((range.end - at).min(budget.next() as u64)) as u32;
             let params = Params {
                 base: at as u32,
                 count,
@@ -364,15 +423,17 @@ impl GpuSearch {
             }
             enc.copy_buffer_to_buffer(&found, 0, &readback, 0, 4);
             enc.copy_buffer_to_buffer(&reg_out, 0, &readback, 4, 4);
+            let started = std::time::Instant::now();
             queue.submit([enc.finish()]);
 
-            let out = read_two(device, &readback);
+            let out = read_two(device, &readback)?;
+            budget.record(count, started.elapsed());
             if out[0] != 0 {
-                return Some(out[1]);
+                return Ok(Some(out[1]));
             }
             at += count as u64;
         }
-        None
+        Ok(None)
     }
 }
 
@@ -513,9 +574,9 @@ impl Ta61Gpu {
         pairs: &[crate::ta61::IdPair],
         range: core::ops::Range<u64>,
         chunk: u32,
-    ) -> Option<[u8; 8]> {
+    ) -> Result<Option<[u8; 8]>, DeviceLost> {
         if !self.found {
-            return None;
+            return Ok(None);
         }
         let device = self.device.as_ref().unwrap();
         let queue = self.queue.as_ref().unwrap();
@@ -540,9 +601,10 @@ impl Ta61Gpu {
             mapped_at_creation: false,
         });
 
+        let mut budget = DispatchBudget::new(chunk);
         let mut at = range.start;
         while at < range.end {
-            let count = ((range.end - at).min(chunk as u64)) as u32;
+            let count = ((range.end - at).min(budget.next() as u64)) as u32;
             let params = Ta61Params {
                 base_lo: at as u32,
                 base_hi: (at >> 32) as u32,
@@ -585,17 +647,19 @@ impl Ta61Gpu {
             enc.copy_buffer_to_buffer(&found, 0, &readback, 0, 4);
             enc.copy_buffer_to_buffer(&c_lo, 0, &readback, 4, 4);
             enc.copy_buffer_to_buffer(&c_hi, 0, &readback, 8, 4);
+            let started = std::time::Instant::now();
             queue.submit([enc.finish()]);
-            let out = read_n::<3>(device, &readback);
+            let out = read_n::<3>(device, &readback)?;
+            budget.record(count, started.elapsed());
             if out[0] != 0 {
                 let mut c = [0u8; 8];
                 c[..4].copy_from_slice(&out[1].to_le_bytes());
                 c[4..].copy_from_slice(&out[2].to_le_bytes());
-                return Some(c);
+                return Ok(Some(c));
             }
             at += count as u64;
         }
-        None
+        Ok(None)
     }
 
     fn rw_buf(&self, label: &str) -> wgpu::Buffer {
@@ -610,40 +674,43 @@ impl Ta61Gpu {
     }
 }
 
-fn read_n<const N: usize>(device: &wgpu::Device, buf: &wgpu::Buffer) -> [u32; N] {
+fn read_n<const N: usize>(
+    device: &wgpu::Device,
+    buf: &wgpu::Buffer,
+) -> Result<[u32; N], DeviceLost> {
     let slice = buf.slice(..);
     let (tx, rx) = std::sync::mpsc::channel();
     slice.map_async(wgpu::MapMode::Read, move |r| {
         let _ = tx.send(r);
     });
-    device.poll(wgpu::PollType::wait_indefinitely()).ok();
-    let _ = rx.recv();
-    let data = slice.get_mapped_range();
+    device.poll(wgpu::PollType::wait_indefinitely()).map_err(|_| DeviceLost)?;
+    rx.recv().map_err(|_| DeviceLost)?.map_err(|_| DeviceLost)?;
+    let data = slice.get_mapped_range().map_err(|_| DeviceLost)?;
     let mut out = [0u32; N];
     for (i, o) in out.iter_mut().enumerate() {
         *o = u32::from_le_bytes(data[i * 4..i * 4 + 4].try_into().unwrap());
     }
     drop(data);
     buf.unmap();
-    out
+    Ok(out)
 }
 
-fn read_two(device: &wgpu::Device, buf: &wgpu::Buffer) -> [u32; 2] {
+fn read_two(device: &wgpu::Device, buf: &wgpu::Buffer) -> Result<[u32; 2], DeviceLost> {
     let slice = buf.slice(..);
     let (tx, rx) = std::sync::mpsc::channel();
     slice.map_async(wgpu::MapMode::Read, move |r| {
         let _ = tx.send(r);
     });
-    device.poll(wgpu::PollType::wait_indefinitely()).ok();
-    let _ = rx.recv();
-    let data = slice.get_mapped_range();
+    device.poll(wgpu::PollType::wait_indefinitely()).map_err(|_| DeviceLost)?;
+    rx.recv().map_err(|_| DeviceLost)?.map_err(|_| DeviceLost)?;
+    let data = slice.get_mapped_range().map_err(|_| DeviceLost)?;
     let out = [
         u32::from_le_bytes(data[0..4].try_into().unwrap()),
         u32::from_le_bytes(data[4..8].try_into().unwrap()),
     ];
     drop(data);
     buf.unmap();
-    out
+    Ok(out)
 }
 
 fn storage(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
@@ -676,6 +743,41 @@ mod tests {
     use super::*;
     use crate::tea::Timestamp;
 
+    #[test]
+    fn a_lost_device_is_an_error_and_not_a_panic() {
+        let lost = guarded::<Option<u32>>(|| panic!("Error in Device::poll: Parent device is lost"));
+        assert_eq!(lost, Err(DeviceLost));
+        assert_eq!(guarded(|| Ok(Some(7u32))), Ok(Some(7)));
+    }
+
+    #[test]
+    fn a_slow_dispatch_shrinks_the_next_one_under_the_driver_timeout() {
+        let mut budget = DispatchBudget::new(1 << 28);
+        assert_eq!(budget.next(), 1 << 16);
+        budget.record(1 << 16, std::time::Duration::from_secs(1));
+        let next = budget.next() as f64;
+        let projected = next / (1u64 << 16) as f64;
+        assert!(projected <= 0.25, "a registers-per-second of 65536 gives {next}");
+        assert!(budget.next() >= WORKGROUP);
+    }
+
+    #[test]
+    fn a_fast_dispatch_grows_to_the_ceiling_and_no_further() {
+        let ceiling = 1u32 << 20;
+        let mut budget = DispatchBudget::new(ceiling);
+        for _ in 0..16 {
+            let count = budget.next();
+            budget.record(count, std::time::Duration::from_micros(10));
+        }
+        assert_eq!(budget.next(), ceiling);
+    }
+
+    #[test]
+    fn a_small_ceiling_is_respected_from_the_first_dispatch() {
+        assert_eq!(DispatchBudget::new(1000).next(), 1000);
+        assert_eq!(DispatchBudget::new(0).next(), 1);
+    }
+
     fn hex(s: &str) -> Vec<u8> {
         (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
     }
@@ -691,7 +793,7 @@ mod tests {
             Collision { ts: ts(6), ct: hex("151ef027") },
             Collision { ts: ts(7), ct: hex("4d00159e") },
         ];
-        let got = gpu.search(&frames, 0..0x2_0000, 1 << 16);
+        let got = gpu.search(&frames, 0..0x2_0000, 1 << 16).unwrap();
         assert_eq!(got, Some(0x111), "GPU search finds the reference key");
     }
 
@@ -743,7 +845,7 @@ mod tests {
             std::env::var("SPAN").map(|v| 1u64 << v.parse::<u32>().unwrap()).unwrap_or(1 << 28);
         let chunk: u32 = 1 << 21;
         let t = common::time::Instant::now();
-        let got = gpu.search(&frames, span..span * 2, chunk);
+        let got = gpu.search(&frames, span..span * 2, chunk).unwrap();
         let dt = t.elapsed();
         assert_eq!(got, None, "64-bit constraint leaves no chance survivor");
         eprintln!(
@@ -769,7 +871,7 @@ mod tests {
             ssis.iter().map(|&ssi| IdPair { ssi, esi: encrypt_id(&c, ssi) }).collect();
         // Guess = c0 | c2<<8 | c3<<16 | c5<<24 | c6<<32 = 0x01_0000_0203.
         let g = 0x0100_0203u64;
-        let got = gpu.search(&pairs, g - 8..g + 8, 1 << 16);
+        let got = gpu.search(&pairs, g - 8..g + 8, 1 << 16).unwrap();
         assert_eq!(got, Some(c), "GPU meet-in-the-middle recovers c");
     }
 }
