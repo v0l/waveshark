@@ -9,6 +9,8 @@ the code is in the commit log.
 
 ## [Unreleased]
 
+## [0.5.6] - 2026-12-16
+
 ### Added
 
 - Linux udev rules and a `dvb_usb_rtl28xxu` blacklist for the RTL-SDR, HackRF and Airspy, installed by the packages.
@@ -860,7 +862,8 @@ First tagged release: the auto front end over the ISM bands, Mode S, AIS,
 APRS, POCSAG, M17, DMR, TETRA, LoRa, wM-Bus and the rtl_433 sensor
 tables, with the packet log, the map, the chain view and transmit.
 
-[Unreleased]: https://github.com/v0l/waveshark/compare/v0.5.4...HEAD
+[Unreleased]: https://github.com/v0l/waveshark/compare/v0.5.6...HEAD
+[0.5.6]: https://github.com/v0l/waveshark/compare/v0.5.5...v0.5.6
 [0.5.4]: https://github.com/v0l/waveshark/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/v0l/waveshark/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/v0l/waveshark/compare/v0.5.1...v0.5.2
