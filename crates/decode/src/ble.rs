@@ -368,13 +368,7 @@ pub fn read(bytes: &[u8], center: common::Hz) -> Option<Proto> {
     let adv = parse(bytes)?;
     // An aircraft's broadcast is not a row about a Bluetooth device that
     // happens to carry some bytes, so it is named for what it is.
-    let odid: Vec<crate::odid::Parsed> = adv
-        .data
-        .iter()
-        .filter(|s| s.kind == 0x16)
-        .filter_map(|s| crate::odid::from_service_data(&s.value))
-        .flatten()
-        .collect();
+    let odid = odid_messages(&adv);
     let mut who = Entity::new("ble", Id::Text(adv.address.to_string()));
     who.name = adv.name.clone();
     who.vendor = adv.company.and_then(company_name).map(str::to_string);
@@ -410,6 +404,15 @@ pub fn read(bytes: &[u8], center: common::Hz) -> Option<Proto> {
         )));
     }
     Some(p)
+}
+
+pub fn odid_messages(adv: &Advertisement) -> Vec<crate::odid::Parsed> {
+    adv.data
+        .iter()
+        .filter(|s| s.kind == 0x16)
+        .filter_map(|s| crate::odid::from_service_data(&s.value))
+        .flatten()
+        .collect()
 }
 
 /// The advertising channel index a centre names, if it names one.

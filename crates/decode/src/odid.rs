@@ -184,6 +184,7 @@ pub struct Location {
     /// `height_above_takeoff` says.
     pub height_m: Option<f64>,
     pub height_above_takeoff: bool,
+    pub horizontal_accuracy_m: Option<f64>,
     /// Tenths of a second since the top of the hour, which is all the time
     /// reference a location message carries.
     pub timestamp_tenths: Option<u16>,
@@ -232,6 +233,139 @@ fn coord(raw: i32, limit: f64) -> Option<f64> {
 fn altitude(raw: u16) -> Option<f64> {
     let m = f64::from(raw) * 0.5 - 1000.0;
     (m != ALT_INVALID).then_some(m)
+}
+
+fn horizontal_accuracy_m(code: u8) -> Option<f64> {
+    match code {
+        1 => Some(18_520.0),
+        2 => Some(7_408.0),
+        3 => Some(3_704.0),
+        4 => Some(1_852.0),
+        5 => Some(926.0),
+        6 => Some(555.6),
+        7 => Some(185.2),
+        8 => Some(92.6),
+        9 => Some(30.0),
+        10 => Some(10.0),
+        11 => Some(3.0),
+        12 => Some(1.0),
+        _ => None,
+    }
+}
+
+pub const MAX_SPEED_H_MS: f64 = 254.25;
+
+pub const WIDEST_HORIZONTAL_ACCURACY_M: f64 = 18_520.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Heard {
+    pub at_ms: u64,
+    pub lat: f64,
+    pub lon: f64,
+    pub accuracy_m: f64,
+}
+
+impl Heard {
+    pub fn of(l: &Location, at_ms: u64) -> Option<Self> {
+        Some(Heard {
+            at_ms,
+            lat: l.latitude?,
+            lon: l.longitude?,
+            accuracy_m: l.horizontal_accuracy_m.unwrap_or(WIDEST_HORIZONTAL_ACCURACY_M),
+        })
+    }
+
+    fn metres_to(&self, other: &Heard) -> f64 {
+        crate::geo::distance_m(self.lat, self.lon, other.lat, other.lon)
+    }
+
+    fn seconds_to(&self, other: &Heard) -> f64 {
+        other.at_ms.abs_diff(self.at_ms) as f64 / 1000.0
+    }
+
+    fn reaches(&self, other: &Heard) -> bool {
+        let slack = self.accuracy_m + other.accuracy_m;
+        self.metres_to(other) <= slack + MAX_SPEED_H_MS * self.seconds_to(other)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Implausible {
+    Teleport { metres: f64, seconds: f64 },
+    Cloned { metres: f64, seconds: f64 },
+}
+
+impl Implausible {
+    pub fn cloned(a: &Heard, b: &Heard) -> Option<Self> {
+        (!a.reaches(b))
+            .then(|| Implausible::Cloned { metres: a.metres_to(b), seconds: a.seconds_to(b) })
+    }
+
+    pub fn says(&self) -> String {
+        match self {
+            Implausible::Teleport { metres, seconds } => format!(
+                "Remote ID moved {:.1} km in {seconds:.1} s, past the {MAX_SPEED_H_MS} m/s F3411 can carry",
+                metres / 1000.0
+            ),
+            Implausible::Cloned { metres, seconds } => format!(
+                "Remote ID identity heard {:.1} km apart within {seconds:.1} s",
+                metres / 1000.0
+            ),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Track {
+    last: Option<Heard>,
+    pending: Option<Heard>,
+    confirmed: bool,
+}
+
+impl Track {
+    pub fn settled(&self) -> Option<Heard> {
+        self.last.filter(|_| self.confirmed)
+    }
+
+    pub fn hear(&mut self, h: Heard) -> Option<Implausible> {
+        let Some(last) = self.last else {
+            self.last = Some(h);
+            return None;
+        };
+        let Some(away) = self.pending.take() else {
+            match last.reaches(&h) {
+                true => {
+                    self.last = Some(h);
+                    self.confirmed = true;
+                }
+                false => self.pending = Some(h),
+            }
+            return None;
+        };
+        match (last.reaches(&h), away.reaches(&h)) {
+            (false, true) => {
+                let was_confirmed = self.confirmed;
+                self.last = Some(h);
+                self.confirmed = true;
+                if !was_confirmed {
+                    return None;
+                }
+                Some(Implausible::Teleport {
+                    metres: last.metres_to(&away),
+                    seconds: last.seconds_to(&away),
+                })
+            }
+            (true, _) => {
+                self.last = Some(h);
+                self.confirmed = true;
+                None
+            }
+            (false, false) => {
+                self.pending = Some(h);
+                None
+            }
+        }
+    }
 }
 
 /// Read one 25 byte message.
@@ -284,6 +418,7 @@ pub fn parse_message(m: &[u8]) -> Option<Parsed> {
                 geodetic_alt_m: altitude(u16::from_le_bytes([b[14], b[15]])),
                 height_m: altitude(u16::from_le_bytes([b[16], b[17]])),
                 height_above_takeoff: b[0] & 0x04 == 0,
+                horizontal_accuracy_m: horizontal_accuracy_m(b[18] & 0x0f),
                 timestamp_tenths: (ts != 0xffff && ts < 36_000).then_some(ts),
             })
         }
@@ -856,5 +991,82 @@ mod tests {
         let mut m = basic_id("OPDRONE1");
         m[0] |= 0x0f;
         assert!(parse_message(&m).is_none());
+    }
+
+    #[test]
+    fn the_horizontal_accuracy_code_reads_as_opendroneid_core_c_metres() {
+        let mut m = location();
+        let accuracy_byte = 1 + 18;
+        for (code, metres) in
+            [(0u8, None), (1, Some(18_520.0)), (9, Some(30.0)), (12, Some(1.0)), (13, None)]
+        {
+            m[accuracy_byte] = 0x20 | code;
+            let Message::Location(l) = parse_message(&m).unwrap().message else { panic!() };
+            assert_eq!(l.horizontal_accuracy_m, metres, "code {code}");
+        }
+    }
+
+    fn heard(at_ms: u64, lat: f64) -> Heard {
+        Heard { at_ms, lat, lon: -6.26, accuracy_m: 10.0 }
+    }
+
+    #[test]
+    fn a_track_flagged_only_when_a_jump_is_confirmed_by_the_next_fix() {
+        let mut t = Track::default();
+        let fixes =
+            [heard(0, 53.35), heard(1_000, 53.3501), heard(2_000, 53.80), heard(3_000, 53.8001)];
+        let said: Vec<Option<Implausible>> = fixes.into_iter().map(|h| t.hear(h)).collect();
+        assert_eq!(said[..3], [None, None, None], "one fix 50 km away is not yet evidence");
+        let Some(Implausible::Teleport { metres, seconds }) = said[3] else {
+            panic!("a jump the next fix confirmed was not flagged: {said:?}")
+        };
+        assert!((metres - 50_026.7).abs() < 0.1, "{metres} from 53.3501 to 53.80");
+        assert_eq!(seconds, 1.0);
+    }
+
+    #[test]
+    fn a_single_gnss_outlier_is_dropped_not_flagged() {
+        let mut t = Track::default();
+        let fixes =
+            [heard(0, 53.35), heard(1_000, 53.3501), heard(2_000, 53.80), heard(3_000, 53.3502)];
+        assert!(fixes.into_iter().all(|h| t.hear(h).is_none()));
+        assert_eq!(t.settled().map(|h| h.lat), Some(53.3502));
+    }
+
+    #[test]
+    fn a_track_with_no_settled_fix_is_not_flagged_when_it_moves() {
+        let mut t = Track::default();
+        let fixes = [heard(0, 53.35), heard(1_000, 53.80), heard(2_000, 53.8001)];
+        assert!(fixes.into_iter().all(|h| t.hear(h).is_none()));
+        assert_eq!(t.settled().map(|h| h.lat), Some(53.8001));
+    }
+
+    #[test]
+    fn the_fastest_speed_f3411_encodes_with_the_stated_accuracy_is_not_a_teleport() {
+        let mut t = Track::default();
+        let step = MAX_SPEED_H_MS * 10.0 / 111_195.08 * 0.99;
+        let fixes = (0..5).map(|i| heard(i * 10_000, 53.35 + step * i as f64));
+        assert!(fixes.into_iter().all(|h| t.hear(h).is_none()));
+    }
+
+    #[test]
+    fn an_unknown_accuracy_is_taken_as_the_widest_code() {
+        let mut l = match parse_message(&location()).unwrap().message {
+            Message::Location(l) => l,
+            _ => panic!(),
+        };
+        l.horizontal_accuracy_m = None;
+        assert_eq!(Heard::of(&l, 0).unwrap().accuracy_m, WIDEST_HORIZONTAL_ACCURACY_M);
+    }
+
+    #[test]
+    fn one_identity_in_two_places_at_once_is_cloned() {
+        assert_eq!(Implausible::cloned(&heard(0, 53.35), &heard(500, 53.3501)), None);
+        let Some(Implausible::Cloned { metres, .. }) =
+            Implausible::cloned(&heard(0, 53.35), &heard(500, 53.80))
+        else {
+            panic!("50 km apart in half a second was not flagged")
+        };
+        assert!(metres > 50_000.0);
     }
 }

@@ -35,6 +35,16 @@ pub fn ecef_to_geodetic(x: f64, y: f64, z: f64) -> (f64, f64, f64) {
     (lat.to_degrees(), lon.to_degrees(), alt)
 }
 
+const MEAN_EARTH_RADIUS_M: f64 = 6_371_008.8;
+
+pub fn distance_m(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
+    let (p1, p2) = (lat1.to_radians(), lat2.to_radians());
+    let dp = (lat2 - lat1).to_radians() / 2.0;
+    let dl = (lon2 - lon1).to_radians() / 2.0;
+    let h = dp.sin().powi(2) + p1.cos() * p2.cos() * dl.sin().powi(2);
+    2.0 * MEAN_EARTH_RADIUS_M * h.sqrt().min(1.0).asin()
+}
+
 /// A velocity in earth-centred coordinates as east, north and up at a place.
 pub fn ecef_velocity_to_enu(
     lat_deg: f64,
@@ -83,6 +93,15 @@ mod tests {
             assert!((lo2 - lo).abs() < 1e-9, "{lo} -> {lo2}");
             assert!((h2 - h).abs() < 1e-4, "{h} -> {h2}");
         }
+    }
+
+    #[test]
+    fn a_degree_of_latitude_is_the_iugg_mean_radius_arc() {
+        let d = distance_m(53.0, -6.0, 54.0, -6.0);
+        assert!((d - 111_195.08).abs() < 0.01, "{d}");
+        assert_eq!(distance_m(53.35, -6.26, 53.35, -6.26), 0.0);
+        let half_world = distance_m(0.0, 0.0, 0.0, 180.0);
+        assert!((half_world - MEAN_EARTH_RADIUS_M * std::f64::consts::PI).abs() < 1e-6);
     }
 
     /// A velocity straight up at a place comes back as up alone.

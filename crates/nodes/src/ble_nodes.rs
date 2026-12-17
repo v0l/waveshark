@@ -78,6 +78,7 @@ pub struct BleNode {
     /// two rows on the map: one that knows where it is and one that knows
     /// what it is.
     drones: std::collections::HashMap<String, common::packet::Entity>,
+    tracks: std::collections::HashMap<String, decode::odid::Track>,
 }
 
 impl Default for BleNode {
@@ -101,6 +102,7 @@ impl BleNode {
             frames: Vec::new(),
             accepted: 0,
             drones: std::collections::HashMap::new(),
+            tracks: std::collections::HashMap::new(),
         }
     }
 
@@ -122,7 +124,12 @@ impl BleNode {
     /// is the join: an aircraft names itself in one advert and says where it
     /// is in the next, and only something following this channel over time
     /// knows the two came from the same transmitter.
-    fn drone_read(&mut self, pdu: &[u8], hz: common::Hz) -> Option<common::packet::Proto> {
+    fn drone_read(
+        &mut self,
+        pdu: &[u8],
+        hz: common::Hz,
+        at_ms: u64,
+    ) -> Option<common::packet::Proto> {
         let mut read = read(pdu, hz)?;
         if read.id != "opendroneid" {
             return None;
@@ -134,13 +141,49 @@ impl BleNode {
                 if self.drones.len() >= DRONES_KEPT {
                     self.drones.clear();
                 }
-                self.drones.insert(address, aircraft.clone());
+                self.drones.insert(address.clone(), aircraft.clone());
             }
             // It only said where it is, so it is whichever aircraft was
             // last heard naming itself on this address.
             None => read.subject = self.drones.get(&address).cloned(),
         }
+        if let Some(wrong) = self.implausible(pdu, &address, at_ms) {
+            read = read.saying(common::packet::Fact::Alert(common::packet::Alert {
+                kind: common::packet::AlertKind::Spoofed,
+                severity: common::packet::Severity::Warning,
+                text: Some(wrong.says()),
+            }));
+        }
         Some(read)
+    }
+
+    fn implausible(
+        &mut self,
+        pdu: &[u8],
+        address: &str,
+        at_ms: u64,
+    ) -> Option<decode::odid::Implausible> {
+        let messages = pdu::odid_messages(&pdu::parse(pdu)?);
+        let heard = messages.iter().find_map(|p| match &p.message {
+            decode::odid::Message::Location(l) => decode::odid::Heard::of(l, at_ms),
+            _ => None,
+        })?;
+        if !self.tracks.contains_key(address) && self.tracks.len() >= DRONES_KEPT {
+            self.tracks.clear();
+        }
+        let track = self.tracks.entry(address.to_string()).or_default();
+        if let Some(jump) = track.hear(heard) {
+            return Some(jump);
+        }
+        if track.settled() != Some(heard) {
+            return None;
+        }
+        let aircraft = self.drones.get(address)?;
+        self.drones
+            .iter()
+            .filter(|(other, e)| other.as_str() != address && e.id == aircraft.id)
+            .filter_map(|(other, _)| self.tracks.get(other)?.settled())
+            .find_map(|there| decode::odid::Implausible::cloned(&there, &heard))
     }
 }
 
@@ -175,6 +218,7 @@ impl Simple for BleNode {
             _ => BAND_CENTER_HZ,
         };
         self.det = det;
+        self.tracks.clear();
         self.meter =
             crate::FrameMeter::new(rate, hz as u64, 0.002).keyed_as(common::Modulation::Gfsk);
         self.rate = rate;
@@ -225,7 +269,8 @@ impl Simple for BleNode {
                 .keyed(common::packet::Keying::configured(common::Modulation::Gfsk))
                 .framed(common::packet::Frame::of(f.pdu.clone()))
                 .checked(common::packet::Integrity::Passed);
-            if let Some(read) = self.drone_read(&f.pdu, common::Hz(hz)) {
+            let at_ms = (f.start_sample as f64 / self.rate * 1e3) as u64;
+            if let Some(read) = self.drone_read(&f.pdu, common::Hz(hz), at_ms) {
                 p = p.decoded(read);
             }
             out.push(p);
@@ -236,6 +281,7 @@ impl Simple for BleNode {
 
     fn reset(&mut self) {
         self.drones.clear();
+        self.tracks.clear();
         self.meter.reset();
         self.det.reset();
     }
@@ -711,11 +757,11 @@ mod tests {
         // Before it has named itself, a position is a position and nothing
         // the map can file: the address is all there is.
         let hz = Hz(2_402_000_000);
-        let first = n.drone_read(&odid_advert(body.clone(), address), hz).expect("a decode");
+        let first = n.drone_read(&odid_advert(body.clone(), address), hz, 0).expect("a decode");
         assert_eq!(first.subject, None);
 
-        n.drone_read(&odid_advert(basic_id("1596F3AAAAAAAAAAAAAA"), address), hz);
-        let then = n.drone_read(&odid_advert(body.clone(), address), hz).expect("a decode");
+        n.drone_read(&odid_advert(basic_id("1596F3AAAAAAAAAAAAAA"), address), hz, 0);
+        let then = n.drone_read(&odid_advert(body.clone(), address), hz, 0).expect("a decode");
         assert_eq!(
             then.subject.as_ref().map(|e| (e.space, e.id.to_string())),
             Some(("odid", "1596F3AAAAAAAAAAAAAA".to_string())),
@@ -724,7 +770,92 @@ mod tests {
         assert!(then.placed().is_some(), "the position was lost");
 
         // Another address is another aircraft, not this one.
-        let other = n.drone_read(&odid_advert(body, [0xaa; 6]), hz).expect("a decode");
+        let other = n.drone_read(&odid_advert(body, [0xaa; 6]), hz, 0).expect("a decode");
         assert_eq!(other.subject, None);
+    }
+
+    fn location(lat: i32) -> Vec<u8> {
+        let mut body = vec![(1 << 4) | 2, (2 << 4) | 0x01, 90, 20, 4u8];
+        body.extend_from_slice(&lat.to_le_bytes());
+        body.extend_from_slice(&(-62_600_000i32).to_le_bytes());
+        body.extend_from_slice(&[0x34, 0x08, 0x98, 0x08, 0x34, 0x08]);
+        body.push(0x0a);
+        body
+    }
+
+    fn alert(p: &common::packet::Proto) -> Option<&common::packet::Alert> {
+        p.facts.iter().find_map(|f| match f {
+            common::packet::Fact::Alert(a) => Some(a),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn an_aircraft_that_jumps_fifty_kilometres_and_stays_is_flagged_spoofed() {
+        let address = [0x11, 0x22, 0x33, 0x44, 0x55, 0x66];
+        let hz = Hz(2_402_000_000);
+        let mut n = BleNode::default();
+        let fixes = [533_500_000, 533_501_000, 538_000_000, 538_001_000];
+        let alerts: Vec<Option<String>> = fixes
+            .into_iter()
+            .enumerate()
+            .map(|(i, lat)| {
+                let read = n.drone_read(&odid_advert(location(lat), address), hz, 1_000 * i as u64);
+                alert(&read.expect("a decode")).map(|a| a.text.clone().unwrap_or_default())
+            })
+            .collect();
+        assert_eq!(alerts[..3], [None, None, None], "flagged before the jump was confirmed");
+        let text = alerts[3].as_deref().expect("a 50 km jump in a second was not flagged");
+        assert!(text.starts_with("Remote ID moved 50.0 km in 1.0 s"), "{text}");
+    }
+
+    #[test]
+    fn one_serial_on_two_addresses_fifty_kilometres_apart_is_flagged_cloned() {
+        let (here, there) = ([0x11; 6], [0x22; 6]);
+        let hz = Hz(2_402_000_000);
+        let mut n = BleNode::default();
+        for (address, lat) in [(here, 533_500_000), (there, 538_000_000)] {
+            n.drone_read(&odid_advert(basic_id("1596F3AAAAAAAAAAAAAA"), address), hz, 0);
+            let a = n.drone_read(&odid_advert(location(lat), address), hz, 100).unwrap();
+            assert_eq!(alert(&a), None, "flagged before either place was settled");
+        }
+        let a = n.drone_read(&odid_advert(location(533_501_000), here), hz, 300).unwrap();
+        assert_eq!(alert(&a), None, "flagged against a place heard only once");
+        let a = n.drone_read(&odid_advert(location(538_001_000), there), hz, 600).unwrap();
+        let text = alert(&a).and_then(|a| a.text.clone()).expect("a cloned serial was not flagged");
+        assert!(text.starts_with("Remote ID identity heard 50.0 km apart"), "{text}");
+    }
+
+    #[test]
+    fn an_honest_holybro_module_raises_no_spoof_alert() {
+        const FIXTURE: &str = "odid_holybro_2431M_20000k.cs8";
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata").join(FIXTURE);
+        let Ok(bytes) = std::fs::read(&path) else {
+            eprintln!("skipping: {FIXTURE} absent, run testdata/fetch.sh");
+            return;
+        };
+        let iq: Vec<common::C32> = bytes
+            .chunks_exact(2)
+            .map(|c| common::C32::new(c[0] as i8 as f32 / 128.0, c[1] as i8 as f32 / 128.0))
+            .collect();
+        let (rate, center) = (20e6, 2.431e9);
+        let mut rx = BleNode::default();
+        rx.negotiate(&spec(rate, center)).unwrap();
+        let ins = [spec(rate, center)];
+        let (mut ev, mut tg) = (Vec::new(), Vec::new());
+        let (mut aircraft, mut alerts) = (0, 0);
+        for chunk in iq.chunks(1 << 16) {
+            let mut out = Payload::Packets(Vec::new());
+            let mut ctx = NodeCtx::new(0, &ins, &[], &mut ev, &mut tg);
+            Simple::process(&mut rx, &Payload::Iq(chunk.to_vec()), &mut out, &mut ctx).unwrap();
+            let Payload::Packets(packets) = out else { continue };
+            for d in packets.iter().flat_map(|p| &p.stack).filter(|d| d.id == "opendroneid") {
+                aircraft += 1;
+                alerts += alert(d).is_some() as usize;
+            }
+        }
+        assert_eq!(aircraft, 28, "Open Drone ID adverts read off the module");
+        assert_eq!(alerts, 0, "a bench module with no fix flagged as a spoofer");
     }
 }

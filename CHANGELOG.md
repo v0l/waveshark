@@ -9,6 +9,10 @@ the code is in the commit log.
 
 ## [Unreleased]
 
+### Added
+
+- Remote ID spoofing alerts on Bluetooth aircraft that jump farther than F3411 can fly or clone another's serial.
+
 ## [0.5.6] - 2026-12-16
 
 ### Added

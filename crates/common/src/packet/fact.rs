@@ -268,6 +268,7 @@ pub enum AlertKind {
     Civil,
     /// A deliberate test of the alerting system
     Test,
+    Spoofed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
