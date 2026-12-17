@@ -1,0 +1,30 @@
+pkgname=waveshark-bin
+pkgver=@PKGVER@
+pkgrel=1
+pkgdesc='A software defined radio receiver that decodes what it hears'
+arch=('x86_64' 'aarch64')
+url='https://github.com/v0l/waveshark'
+license=('GPL-3.0-or-later')
+depends=('alsa-lib' 'gcc-libs' 'hicolor-icon-theme')
+optdepends=('xdg-utils: open links from the interface')
+provides=('waveshark')
+conflicts=('waveshark')
+options=('!debug' '!strip')
+_deb=waveshark-$pkgver-linux
+noextract=("$_deb-x86_64.deb" "$_deb-arm64.deb")
+source_x86_64=("$_deb-x86_64.deb::https://github.com/v0l/waveshark/releases/download/v$pkgver/$_deb-x86_64.deb")
+source_aarch64=("$_deb-arm64.deb::https://github.com/v0l/waveshark/releases/download/v$pkgver/$_deb-arm64.deb")
+sha256sums_x86_64=('@SHA256_X86_64@')
+sha256sums_aarch64=('@SHA256_AARCH64@')
+
+package() {
+    case $CARCH in
+        aarch64) _debarch=arm64 ;;
+        *) _debarch=$CARCH ;;
+    esac
+    mkdir deb
+    bsdtar -xf "$_deb-$_debarch.deb" -C deb
+    bsdtar -xf deb/data.tar.* -C "$pkgdir"
+    mv "$pkgdir/etc/modprobe.d" "$pkgdir/usr/lib/modprobe.d"
+    rmdir "$pkgdir/etc"
+}

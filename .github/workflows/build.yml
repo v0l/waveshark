@@ -311,3 +311,13 @@ jobs:
           debs: artifacts/*.deb
           user: ${{ secrets.APT_API_USER }}
           password: ${{ secrets.APT_API_PASSWORD }}
+      - name: Version without the v
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - uses: v0l/aur-publish@v1
+        if: ${{ !contains(github.ref_name, '-') }}
+        with:
+          package: waveshark-bin
+          template: packaging/aur/PKGBUILD.in
+          x86_64-url: https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/waveshark-${{ env.VERSION }}-linux-x86_64.deb
+          aarch64-url: https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/waveshark-${{ env.VERSION }}-linux-arm64.deb#aarch64
+          ssh-key: ${{ secrets.AUR_SSH_KEY }}
