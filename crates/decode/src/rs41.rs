@@ -627,10 +627,8 @@ impl Calibration {
         if at + 4 > self.bytes.len() {
             return None;
         }
-        for i in at / SUBFRAME_PIECE..=(at + 3) / SUBFRAME_PIECE {
-            if !self.have[i] {
-                return None;
-            }
+        if !self.have[at / SUBFRAME_PIECE..=(at + 3) / SUBFRAME_PIECE].iter().all(|&h| h) {
+            return None;
         }
         Some(f32::from_le_bytes([
             self.bytes[at],
@@ -656,10 +654,8 @@ impl Calibration {
 
     /// The model this sonde says it is: "RS41-SG", "RS41-SGP".
     pub fn model(&self) -> Option<String> {
-        for i in 0x21..=0x22 {
-            if !self.have[i] {
-                return None;
-            }
+        if !self.have[0x21..=0x22].iter().all(|&h| h) {
+            return None;
         }
         let s: String =
             self.bytes[0x218..0x222].iter().take_while(|b| **b != 0).map(|b| *b as char).collect();

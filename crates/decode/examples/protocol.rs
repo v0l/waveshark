@@ -19,7 +19,6 @@ use decode::script::{self, Desc, Scripted};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-#[allow(dead_code)]
 #[path = "../tests/corpus/mod.rs"]
 mod corpus;
 

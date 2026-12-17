@@ -344,13 +344,7 @@ pub const VOICE_BITS: usize = 72;
 
 /// The two voice channels a half frame carries, in the order they were sent.
 fn voice_channels(half: &[bool]) -> Vec<[bool; VOICE_BITS]> {
-    half.chunks_exact(VOICE_BITS)
-        .map(|c| {
-            let mut bits = [false; VOICE_BITS];
-            bits.copy_from_slice(c);
-            bits
-        })
-        .collect()
+    half.as_chunks::<VOICE_BITS>().0.to_vec()
 }
 
 /// The 144 bits a transmitter keys for a half frame of speech: two AMBE+2
@@ -786,7 +780,7 @@ pub fn keyed(lich_seven: u8, payload: &[bool]) -> Vec<u8> {
     dibits.extend(Lich::dibits(lich_seven));
     let mut bits = payload.to_vec();
     bits.resize(2 * (PAYLOAD_DIBITS - LICH_DIBITS), false);
-    for pair in bits.chunks_exact(2) {
+    for pair in bits.as_chunks::<2>().0 {
         dibits.push((u8::from(pair[0]) << 1) | u8::from(pair[1]));
     }
     scramble(&mut dibits);
@@ -1408,7 +1402,7 @@ mod tests {
     fn a_control_channel_frame_stops_at_its_lich() {
         // RCCH, CAC, normal data, outbound.
         let payload = vec![false; 348];
-        let frame = keyed(0b00_00_00_1, &payload);
+        let frame = keyed(0b000_0001, &payload);
         let f = super::frame(&frame[10..]).expect("a frame");
         assert_eq!(f.lich.rf, RfChannel::Rcch);
         assert!(!f.read_anything());

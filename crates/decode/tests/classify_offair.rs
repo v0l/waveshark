@@ -232,7 +232,9 @@ fn the_classifier_reads_what_was_recorded() {
 fn bursts(iq: &[C32], cap: &Capture, rate: f64) -> Vec<(usize, usize)> {
     const BLOCK: usize = 128;
     let power: Vec<f32> = iq
-        .chunks_exact(BLOCK)
+        .as_chunks::<BLOCK>()
+        .0
+        .iter()
         .map(|c| c.iter().map(|s| s.norm_sqr()).sum::<f32>() / BLOCK as f32)
         .collect();
     if power.is_empty() {

@@ -703,7 +703,9 @@ fn sds_text(b: &[u8], at: &mut usize) -> Option<String> {
     let text = match coding {
         0 => gsm7(body),
         1 => body
-            .chunks_exact(8)
+            .as_chunks::<8>()
+            .0
+            .iter()
             .map(|c| char::from(c.iter().fold(0u8, |a, v| a << 1 | (v & 1))))
             .collect(),
         _ => body
@@ -723,7 +725,7 @@ fn gsm7(bits: &[u8]) -> String {
     const ALPHA: &str = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\u{1b}ÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
     let alpha: Vec<char> = ALPHA.chars().collect();
     let octets: Vec<u8> =
-        bits.chunks_exact(8).map(|c| c.iter().fold(0u8, |a, v| a << 1 | (v & 1))).collect();
+        bits.as_chunks::<8>().0.iter().map(|c| c.iter().fold(0u8, |a, v| a << 1 | (v & 1))).collect();
     let mut out = String::new();
     let n = octets.len() * 8 / 7;
     for i in 0..n {
@@ -838,8 +840,8 @@ impl Event {
                 v.push(kind);
                 v.extend_from_slice(&id.to_be_bytes());
                 v.push(c.e2e.map_or(2, u8::from));
-                v.extend_from_slice(&c.call_id.map_or(0xffff, |i| i).to_be_bytes());
-                v.extend_from_slice(&c.from.map_or(0xffff_ffff, |f| f).to_be_bytes());
+                v.extend_from_slice(&c.call_id.unwrap_or(0xffff).to_be_bytes());
+                v.extend_from_slice(&c.from.unwrap_or(0xffff_ffff).to_be_bytes());
                 v.push(c.group.map_or(2, u8::from));
                 match c.time {
                     Some(t) => v.extend_from_slice(&[t.tn, t.frame, t.multiframe]),
@@ -876,7 +878,7 @@ impl Event {
                         None => v.extend_from_slice(&[0, 0, 0]),
                     }
                     for f in [nb.mcc, nb.mnc, nb.la] {
-                        v.extend_from_slice(&f.map_or(0xffff, |x| x).to_be_bytes());
+                        v.extend_from_slice(&f.unwrap_or(0xffff).to_be_bytes());
                     }
                 }
                 v
@@ -1020,7 +1022,9 @@ impl Event {
             }
             (4, n) if n >= 1 && (n - 1) % 12 == 0 && usize::from(r[0]) * 12 == n - 1 => {
                 let neighbours = r[1..]
-                    .chunks_exact(12)
+                    .as_chunks::<12>()
+                    .0
+                    .iter()
                     .map(|c| {
                         let opt = |a: u8, b: u8| {
                             let v = u16::from_be_bytes([a, b]);

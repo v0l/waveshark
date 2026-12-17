@@ -18,7 +18,9 @@ fn main() {
 
     let raw = std::fs::read(&path).expect("read capture");
     let iq: Vec<common::C32> = raw
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| common::C32::new((c[0] as f32 - 127.5) / 127.5, (c[1] as f32 - 127.5) / 127.5))
         .collect();
 

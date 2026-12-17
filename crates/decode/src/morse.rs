@@ -80,15 +80,12 @@ fn letter(pat: &str) -> Option<char> {
 pub fn encode(text: &str, wpm: f32) -> Vec<Pulse> {
     let dot = dot_us(wpm);
     let mut pulses: Vec<Pulse> = Vec::new();
-    let mut words = 0usize;
-
-    for word in text.split_whitespace() {
-        if words > 0
+    for (index, word) in text.split_whitespace().enumerate() {
+        if index > 0
             && let Some(p) = pulses.last_mut()
         {
             p.gap = dot * 7;
         }
-        words += 1;
         let mut chars = 0usize;
         for ch in word.chars() {
             let Some(pat) = pattern(ch) else { continue };

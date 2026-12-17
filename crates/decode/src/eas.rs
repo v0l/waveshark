@@ -684,7 +684,7 @@ pub fn vote(copies: &[Vec<u8>]) -> Vec<u8> {
 /// significant bit first. For tests and for anything that wants to key one.
 pub fn encode_bits(header: &str) -> Vec<bool> {
     let mut bits = Vec::with_capacity((PREAMBLE_BYTES + header.len()) * 8);
-    for byte in std::iter::repeat_n(PREAMBLE, PREAMBLE_BYTES).chain(header.bytes()).chain([b'\0']) {
+    for byte in std::iter::repeat_n(PREAMBLE, PREAMBLE_BYTES).chain(header.bytes()).chain(*b"\0") {
         for i in 0..8 {
             bits.push(byte >> i & 1 == 1);
         }

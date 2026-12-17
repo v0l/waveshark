@@ -216,7 +216,7 @@ pub fn biphase_l_match(chips: &[f32], sync: &[bool]) -> Option<(usize, bool)> {
 /// middle of the bit, so the difference between the halves is the bit.
 pub fn biphase_l_bits(chips: &[f32], inverted: bool) -> BitBuffer {
     let mut bits = BitBuffer::with_capacity(chips.len() / 2);
-    for pair in chips.chunks_exact(2) {
+    for pair in chips.as_chunks::<2>().0 {
         let step = pair[0] - pair[1];
         bits.push((step > 0.0) != inverted);
     }

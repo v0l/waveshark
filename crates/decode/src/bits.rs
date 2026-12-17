@@ -289,7 +289,7 @@ pub fn xor8(data: &[u8]) -> u8 {
 pub fn manchester(chips: &[bool], phase: usize) -> (Vec<bool>, usize) {
     let mut bits = Vec::with_capacity(chips.len().saturating_sub(phase) / 2);
     let mut violations = 0usize;
-    for pair in chips[phase.min(chips.len())..].chunks_exact(2) {
+    for pair in chips[phase.min(chips.len())..].as_chunks::<2>().0 {
         if pair[0] == pair[1] {
             violations += 1;
         }
@@ -1014,9 +1014,9 @@ impl Osd {
                     word.iter_mut().zip(&rows[r]).for_each(|(a, b)| *a ^= b);
                 }
                 let (mut metric, mut errors) = (0.0f32, 0usize);
-                for i in 0..n {
+                for (i, soft) in llr.iter().enumerate().take(n) {
                     if bit(&word, i) != bit(&hard, i) {
-                        metric += llr[i].abs();
+                        metric += soft.abs();
                         errors += 1;
                     }
                 }

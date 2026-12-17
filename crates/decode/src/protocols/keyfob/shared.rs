@@ -189,7 +189,7 @@ mod tests {
         // protocols claimed the same burst, reporting codes that were windows
         // into the hop code. None of them can tile a 64-bit package, and that
         // is what refuses them.
-        let bits = keeloq(0x5c1d_2f83, 0x0a5b_c31, 0x2);
+        let bits = keeloq(0x5c1d_2f83, 0x00a5_bc31, 0x2);
         for frame_bits in [8usize, 10, 12, 18, 24] {
             let got = find_and_parse(&bits, frame_bits, false, |b| {
                 let mut v = 0u64;

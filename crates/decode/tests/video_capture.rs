@@ -26,7 +26,9 @@ fn baseband() -> Option<Vec<f32>> {
     }
     let bytes = std::fs::read(&p).ok()?;
     let iq: Vec<C32> = bytes
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| C32::new(c[0] as i8 as f32 / 128.0, c[1] as i8 as f32 / 128.0))
         .collect();
     let mut demod = dsp::FmDemod::new(RATE, 6e6);
@@ -88,7 +90,9 @@ fn the_fields_lock_and_carry_a_picture() {
     // would leave.
     let rgb = f.rgb.as_ref().expect("the burst was found");
     let saturated = rgb
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .filter(|p| {
             let (max, min) = (p.iter().max().unwrap(), p.iter().min().unwrap());
             max - min > 40

@@ -163,7 +163,7 @@ fn decode_implicit_at(
         i += rdd;
     }
 
-    let bytes: Vec<u8> = out.chunks_exact(2).map(|c| c[0] | (c[1] << 4)).collect();
+    let bytes: Vec<u8> = out.as_chunks::<2>().0.iter().map(|c| c[0] | (c[1] << 4)).collect();
     if bytes.len() < p.length {
         return Err(Error::Short);
     }
@@ -225,7 +225,7 @@ fn decode_at(symbols: &[u16], sf: u8, ldro: bool, offset: i16) -> Result<Frame, 
         i += rdd;
     }
 
-    let bytes: Vec<u8> = out.chunks_exact(2).map(|c| c[0] | (c[1] << 4)).collect();
+    let bytes: Vec<u8> = out.as_chunks::<2>().0.iter().map(|c| c[0] | (c[1] << 4)).collect();
     let take = header.length.min(bytes.len());
     let payload: Vec<u8> =
         bytes[..take].iter().enumerate().map(|(j, b)| b ^ WHITENING[j % WHITENING.len()]).collect();

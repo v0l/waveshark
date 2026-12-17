@@ -215,10 +215,10 @@ mod tests {
     #[test]
     fn every_field_comes_back_where_it_was_put() {
         let r = KeeLoq
-            .decode_burst(&package(&frame(0x1234_5678, 0x0abc_def, 0x4, false, false)))
+            .decode_burst(&package(&frame(0x1234_5678, 0x00ab_cdef, 0x4, false, false)))
             .unwrap();
         assert_eq!(r.get("hop"), Some(&Value::Int(0x1234_5678)));
-        assert_eq!(r.get("serial"), Some(&Value::Int(0x0abc_def)));
+        assert_eq!(r.get("serial"), Some(&Value::Int(0x00ab_cdef)));
         assert_eq!(r.get("btn"), Some(&Value::Int(4)));
         assert_eq!(r.get("battery_ok"), Some(&Value::Bool(true)));
         assert_eq!(r.get("repeat"), Some(&Value::Bool(false)));
@@ -229,12 +229,12 @@ mod tests {
         // The same bits without the header gap are one long row, and a
         // frame that is not on a row of its own behind the preamble is not
         // claimed however well its bits fit.
-        let mut p = frame(0x1234_5678, 0x0abc_def, 0x4, false, false);
+        let mut p = frame(0x1234_5678, 0x00ab_cdef, 0x4, false, false);
         p[12].1 = TE;
         assert_eq!(KeeLoq.decode_burst(&package(&p)), Err(DecodeError::NotThisProtocol));
         // And a frame cut short is not one either.
         let short: Vec<(u32, u32)> =
-            frame(0x1234_5678, 0x0abc_def, 0x4, false, false)[..40].to_vec();
+            frame(0x1234_5678, 0x00ab_cdef, 0x4, false, false)[..40].to_vec();
         assert_eq!(KeeLoq.decode_burst(&package(&short)), Err(DecodeError::NotThisProtocol));
     }
 }

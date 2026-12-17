@@ -82,9 +82,9 @@ impl ReedSolomon {
         let mut alpha_to = vec![0u16; nn + 1];
         let mut index_of = vec![a0(nn); nn + 1];
         let mut sr = 1usize;
-        for i in 0..nn {
+        for (i, slot) in alpha_to.iter_mut().enumerate().take(nn) {
             index_of[sr] = i as u16;
-            alpha_to[i] = sr as u16;
+            *slot = sr as u16;
             sr <<= 1;
             if sr & (1 << symsize) != 0 {
                 sr ^= gfpoly;
@@ -224,12 +224,12 @@ impl ReedSolomon {
 
         // Syndromes: the received polynomial at each root of the generator.
         let mut s = vec![block[0] as u16; nroots];
-        for j in 1..nn - self.pad {
+        for &byte in &block[1..nn - self.pad] {
             for (i, si) in s.iter_mut().enumerate() {
                 *si = if *si == 0 {
-                    block[j] as u16
+                    byte as u16
                 } else {
-                    block[j] as u16
+                    byte as u16
                         ^ self.alpha_to[self.modnn(
                             self.index_of[*si as usize] as usize + (self.fcr + i) * self.prim,
                         )]
@@ -249,8 +249,8 @@ impl ReedSolomon {
         lambda[0] = 1;
         if !erasures.is_empty() {
             lambda[1] = self.alpha_to[self.modnn(self.prim * (nn - 1 - erasures[0]))];
-            for i in 1..erasures.len() {
-                let u = self.modnn(self.prim * (nn - 1 - erasures[i]));
+            for (i, &erasure) in erasures.iter().enumerate().skip(1) {
+                let u = self.modnn(self.prim * (nn - 1 - erasure));
                 for j in (1..=i + 1).rev() {
                     let tmp = self.index_of[lambda[j - 1] as usize];
                     if tmp != a0 {

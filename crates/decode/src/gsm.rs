@@ -153,15 +153,15 @@ fn range(ie: &[u8], span: i32) -> Option<Vec<u16>> {
     // The W values shrink by a bit as they double in number: one of the
     // first width, two of the next, four of the next.
     let (mut nwi, mut jwi) = (1usize, 0usize);
-    for i in 1..=imax {
+    for (i, slot) in w.iter_mut().enumerate().skip(1) {
         if (at + wsize).div_ceil(8) > ie.len() {
             used = i - 1;
             break;
         }
-        w[i] = bits(ie, at, wsize) as i32;
+        *slot = bits(ie, at, wsize) as i32;
         at += wsize;
         // A zero ends the list: the rest of the element is padding.
-        if used == imax && w[i] == 0 {
+        if used == imax && *slot == 0 {
             used = i - 1;
         }
         jwi += 1;

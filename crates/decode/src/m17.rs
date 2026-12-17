@@ -559,8 +559,8 @@ impl Assembler {
     fn packet(&self) -> Option<Vec<u8>> {
         let (last, valid) = self.tail?;
         let mut data = Vec::new();
-        for i in 0..=last as usize {
-            let part = self.parts[i].as_ref()?;
+        for (i, part) in self.parts.iter().enumerate().take(last as usize + 1) {
+            let part = part.as_ref()?;
             let take = if i == last as usize { valid as usize } else { 25 };
             data.extend_from_slice(&part[..take]);
         }

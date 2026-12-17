@@ -67,7 +67,7 @@ fn decode(cfg: ModeSConfig) -> Option<Vec<String>> {
     let mut block: Vec<common::C32> = Vec::with_capacity(BLOCK);
     for bytes in raw.chunks(BLOCK * 2) {
         block.clear();
-        block.extend(bytes.chunks_exact(2).map(|c| {
+        block.extend(bytes.as_chunks::<2>().0.iter().map(|c| {
             common::C32::new((c[0] as f32 - 127.5) / 127.5, (c[1] as f32 - 127.5) / 127.5)
         }));
         d.process_valid(&block, &mut frames, &|f: &ModeSFrame| {

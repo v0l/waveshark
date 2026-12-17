@@ -203,7 +203,7 @@ impl Fec {
         deinterleave(h, &frame.llr, &mut self.soft);
         let d = ldpc.decode(&self.soft, &mut self.work, ITERATIONS);
         ldpc.hard(&self.work, &mut self.hard);
-        let mut bytes: Vec<u8> = self.hard[..bch.n()].chunks_exact(8).map(pack).collect();
+        let mut bytes: Vec<u8> = self.hard[..bch.n()].as_chunks::<8>().0.iter().map(|c| pack(c)).collect();
         if d.unsatisfied > NEARLY {
             return Outcome::LdpcFailed;
         }
@@ -291,7 +291,7 @@ impl Packets {
 
     fn flush(&mut self, stats: &mut Stats, out: &mut Vec<TsPacket>) {
         let whole = self.partial.len() / PACKET * PACKET;
-        for p in self.partial[..whole].chunks_exact(PACKET) {
+        for p in self.partial[..whole].as_chunks::<PACKET>().0 {
             if self.crc.is_some_and(|c| c != p[0]) {
                 stats.crc_failed += 1;
             }

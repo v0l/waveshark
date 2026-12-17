@@ -130,7 +130,7 @@ mod tests {
         // The decoder inverts the buffer before parsing (short mark 0 on
         // the air), so the code it reports is the key's complement.
         assert_eq!(r.get("code"), Some(&Value::Int(0x6a_2a_2b)));
-        assert_eq!(r.get("serial"), Some(&Value::Int(0x6a_2a_2)));
+        assert_eq!(r.get("serial"), Some(&Value::Int(0x0006_a2a2)));
         assert_eq!(r.get("btn"), Some(&Value::Int(0xb)));
     }
 }

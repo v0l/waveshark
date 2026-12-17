@@ -129,7 +129,7 @@ fn flush(out: &mut Vec<Message>, open: &mut Option<(u32, u8)>, bits: &mut Vec<bo
 /// Four bits per character, each reversed, five to a codeword.
 fn numeric(bits: &[bool]) -> String {
     let mut s = String::with_capacity(bits.len() / 4);
-    for c in bits.chunks_exact(4) {
+    for c in bits.as_chunks::<4>().0 {
         // Reversed: the character's least significant bit was sent first.
         let code = c.iter().enumerate().fold(0usize, |a, (i, &b)| a | usize::from(b) << i);
         s.push(NUMERIC[code]);
@@ -142,7 +142,7 @@ fn numeric(bits: &[bool]) -> String {
 /// Seven bits per character, each reversed, running across codewords.
 fn alpha(bits: &[bool]) -> String {
     let mut s = String::with_capacity(bits.len() / 7);
-    for c in bits.chunks_exact(7) {
+    for c in bits.as_chunks::<7>().0 {
         let code = c.iter().enumerate().fold(0u8, |a, (i, &b)| a | u8::from(b) << i);
         // The tail of a message is padded with nulls and end-of-text marks,
         // and a pager display shows neither. Anything else unprintable is

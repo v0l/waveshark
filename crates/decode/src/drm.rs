@@ -508,8 +508,8 @@ fn full_mask(data: &[u8], tail: usize, info_bits: usize) -> Vec<u8> {
     let period = data.len() / 6;
     let mut mask: Vec<u8> =
         (0..info_bits).flat_map(|b| data[(b % period) * 6..][..6].iter().copied()).collect();
-    for t in 0..6 {
-        mask.extend_from_slice(&[1, 1, TAIL_B2[tail][t], 0, 0, 0]);
+    for &tail_bit in &TAIL_B2[tail] {
+        mask.extend_from_slice(&[1, 1, tail_bit, 0, 0, 0]);
     }
     mask
 }

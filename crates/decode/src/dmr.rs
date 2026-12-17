@@ -1089,8 +1089,8 @@ mod tests {
         let mut d = [0u8; 196];
         let mut pos = 0usize;
         let put = |from: usize, to: usize, d: &mut [u8; 196], pos: &mut usize| {
-            for a in from..=to {
-                d[a] = payload[*pos];
+            for slot in &mut d[from..=to] {
+                *slot = payload[*pos];
                 *pos += 1;
             }
         };
@@ -1215,8 +1215,8 @@ mod tests {
         let mut d = [0u8; 128];
         let mut pos = 0usize;
         for (from, to) in [(0, 11), (16, 27), (32, 42), (48, 58), (64, 74), (80, 90), (96, 106)] {
-            for a in from..to {
-                d[a] = lc_bits[pos];
+            for slot in &mut d[from..to] {
+                *slot = lc_bits[pos];
                 pos += 1;
             }
         }

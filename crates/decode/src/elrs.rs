@@ -807,10 +807,10 @@ fn solve(t: impl Fn(u16) -> u16, bits: u32, want: u16) -> Vec<u16> {
         let Some(p) = (r..rows.len()).find(|&i| rows[i].0 >> c & 1 == 1) else { continue };
         rows.swap(r, p);
         let (pr, pv) = rows[r];
-        for i in 0..rows.len() {
-            if i != r && rows[i].0 >> c & 1 == 1 {
-                rows[i].0 ^= pr;
-                rows[i].1 ^= pv;
+        for (i, row) in rows.iter_mut().enumerate() {
+            if i != r && row.0 >> c & 1 == 1 {
+                row.0 ^= pr;
+                row.1 ^= pv;
             }
         }
         pivots.push((r, c));

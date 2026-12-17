@@ -351,7 +351,7 @@ impl Mux {
         }
         self.ts_id = Some(((s[3] as u16) << 8) | s[4] as u16);
         let body = &s[8..s.len() - 4];
-        for e in body.chunks_exact(4) {
+        for e in body.as_chunks::<4>().0 {
             let number = ((e[0] as u16) << 8) | e[1] as u16;
             let pid = (((e[2] & 0x1F) as u16) << 8) | e[3] as u16;
             // Programme zero is the network information table, not a service.

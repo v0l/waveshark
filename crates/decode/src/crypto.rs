@@ -49,8 +49,7 @@ pub fn ctr_xor_256(key: &[u8; 32], counter: &[u8; 16], data: &mut [u8]) {
 /// is a short block to decrypt.
 pub fn ecb_decrypt(key: &[u8; 16], data: &mut [u8]) {
     let cipher = aes::Aes128::new(key.into());
-    for chunk in data.chunks_exact_mut(16) {
-        let block: &mut [u8; 16] = chunk.try_into().expect("chunks_exact_mut gives 16");
+    for block in data.as_chunks_mut::<16>().0 {
         cipher.decrypt_block(block.into());
     }
 }
@@ -62,8 +61,7 @@ pub fn ecb_decrypt(key: &[u8; 16], data: &mut [u8]) {
 pub fn ecb_encrypt(key: &[u8; 16], data: &mut [u8]) {
     use aes::cipher::BlockCipherEncrypt;
     let cipher = aes::Aes128::new(key.into());
-    for chunk in data.chunks_exact_mut(16) {
-        let block: &mut [u8; 16] = chunk.try_into().expect("chunks_exact_mut gives 16");
+    for block in data.as_chunks_mut::<16>().0 {
         cipher.encrypt_block(block.into());
     }
 }
