@@ -30,6 +30,8 @@ jobs:
             libxkbcommon-dev libwayland-dev libgl1-mesa-dev
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - uses: Swatinem/rust-cache@v2
 
       # The decoders are described rather than written, and the descriptions
@@ -62,6 +64,9 @@ jobs:
       # or a release breaks on a Tuesday.
       - name: Build the shipped feature set
         run: cargo build --release -p app --no-default-features --features native,limesdr,stt,mcp,agent,sandbox
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --no-default-features --features native,limesdr,stt,mcp,agent,sandbox -- -D warnings
 
   web:
     runs-on: ubuntu-latest
