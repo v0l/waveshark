@@ -499,6 +499,12 @@ fn push_word(bits: &mut Vec<bool>, w: u32) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn codewords_from_bytes_drops_a_trailing_partial_word() {
+        let words = Transmission::codewords_from_bytes(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        assert_eq!(words, vec![0x0102_0304, 0x0506_0708]);
+    }
+
     /// The published sync and idle codewords are themselves valid BCH
     /// codewords, so they check this implementation against the standard
     /// rather than against itself. If the generator polynomial or the parity

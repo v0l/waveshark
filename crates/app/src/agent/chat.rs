@@ -312,8 +312,7 @@ mod tests {
         common::thread::spawn(move || {
             use std::io::{Read, Write};
             let mut left = replies.into_iter();
-            for stream in listener.incoming() {
-                let Ok(mut s) = stream else { return };
+            if let Some(Ok(mut s)) = listener.incoming().next() {
                 // One connection may carry both requests, since the client
                 // keeps it alive between them.
                 loop {

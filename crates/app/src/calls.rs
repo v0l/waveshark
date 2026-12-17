@@ -156,7 +156,7 @@ impl Calls {
     /// matters is the one that changed.
     pub fn active(&self, now: Instant) -> Vec<&Call> {
         let mut v: Vec<&Call> = self.seen.iter().filter(|c| c.age(now) < FORGET).collect();
-        v.sort_by(|a, b| b.last.cmp(&a.last));
+        v.sort_by_key(|c| std::cmp::Reverse(c.last));
         v
     }
 

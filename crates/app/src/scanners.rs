@@ -1677,7 +1677,7 @@ mod tests {
                 .fronts_in(plan, Span::new(c, r))
                 .into_iter()
                 .filter_map(|f| match f.front {
-                    Front::Protocol { id, hz } if id == "vdl2" => Some((hz / 1e3).round() / 1e3),
+                    Front::Protocol { id: "vdl2", hz } => Some((hz / 1e3).round() / 1e3),
                     _ => None,
                 })
                 .collect();

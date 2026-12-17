@@ -444,7 +444,7 @@ fn bench_iq(spec: &str, block: usize) -> anyhow::Result<()> {
             for (i, &d) in delta.iter().enumerate() {
                 if d > top[2].1 {
                     top[2] = (i, d);
-                    top.sort_by(|a, b| b.1.cmp(&a.1));
+                    top.sort_by_key(|t| std::cmp::Reverse(t.1));
                 }
             }
             for (i, (_, us)) in now.iter().enumerate() {
@@ -560,7 +560,7 @@ fn bench_iq(spec: &str, block: usize) -> anyhow::Result<()> {
     // each other, so the shares are of one core's time and not of the wall.
     println!("\n{:>12} {:>10} {:>9}  node", "total ms", "% of wall", "us/block");
     let mut totals: Vec<(String, u64)> = rx.node_costs();
-    totals.sort_by(|a, b| b.1.cmp(&a.1));
+    totals.sort_by_key(|t| std::cmp::Reverse(t.1));
     for (label, us) in totals.into_iter().take(15).filter(|(_, us)| *us > 0) {
         println!(
             "{:>12.1} {:>9.1}% {:>9.0}  {label}",
@@ -575,7 +575,7 @@ fn bench_iq(spec: &str, block: usize) -> anyhow::Result<()> {
     for n in rx.topology().nodes.iter().filter(|n| !n.phases.is_empty()) {
         println!("\n{:>10} {:>10} {:>9}  {} phases", "p95 us", "mean us", "calls", n.label);
         let mut ph = n.phases.clone();
-        ph.sort_by(|a, b| b.1.p95_us.cmp(&a.1.p95_us));
+        ph.sort_by_key(|p| std::cmp::Reverse(p.1.p95_us));
         for (name, c) in ph.iter().filter(|(_, c)| c.calls > 0) {
             println!("{:>10} {:>10.0} {:>9}  {name}", c.p95_us, c.mean_us, c.calls);
         }

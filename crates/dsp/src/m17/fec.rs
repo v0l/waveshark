@@ -241,6 +241,12 @@ pub fn pack(bits: &[u8]) -> Vec<u8> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn pack_drops_a_trailing_partial_byte_and_reads_msb_first() {
+        assert_eq!(pack(&[1, 0, 1, 0, 0, 0, 0, 1, 1, 1, 1]), vec![0xA1]);
+        assert_eq!(pack(&[1, 1, 1, 1, 1, 1, 1]), Vec::<u8>::new());
+    }
+
     /// The specification's CRC test vectors, which exist precisely because
     /// this is not a CRC any library computes by default.
     #[test]

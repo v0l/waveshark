@@ -9350,7 +9350,7 @@ mod tx_in_graph_tests {
             let mut ctx = NodeCtx::new(0, &ins, &[], &mut ev, &mut tg);
             rx.process(&[&iq], std::slice::from_mut(&mut audio), &mut ctx).unwrap();
             if let Payload::Real(a) = audio {
-                heard.extend(a.chunks_exact(2).map(|f| f[0]));
+                heard.extend(a.as_chunks::<2>().0.iter().map(|f| f[0]));
             }
         }
         (rx.station().clone(), heard, rx.rds_stats())
@@ -9927,7 +9927,9 @@ vectors:
         // what the device was given.
         let air: Vec<C32> = captured
             .lock()
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|p| C32::new(p[0] as i8 as f32 / 128.0, p[1] as i8 as f32 / 128.0))
             .collect();
         let (stream, heard) = read_multiplex(&air, rate);
@@ -9936,13 +9938,15 @@ vectors:
         assert!(packets >= 900, "only {packets} packets came off the air");
         let first = (0..240u16).find(|n| stream[..188] == ts_packet(*n)).unwrap_or_else(|| {
             let heads: Vec<String> =
-                stream.chunks_exact(188).take(6).map(|p| format!("{:02x?}", &p[..4])).collect();
+                stream.as_chunks::<188>().0.iter().take(6).map(|p| format!("{:02x?}", &p[..4])).collect();
             panic!("not the file's: {heads:?}")
         });
         let wrong = stream
-            .chunks_exact(188)
+            .as_chunks::<188>()
+            .0
+            .iter()
             .enumerate()
-            .filter(|(i, got)| *got != ts_packet(((first as usize + i) % 240) as u16))
+            .filter(|(i, got)| **got != ts_packet(((first as usize + i) % 240) as u16))
             .count();
         assert_eq!(wrong, 0, "{wrong} of {packets} packets are not the ones in the file");
         let _ = std::fs::remove_file(&path);
@@ -10016,7 +10020,7 @@ vectors:
         // graph that cannot keep up from a device that will not take what it
         // is given: `SR_TX_RADIO=1 cargo test --release -p app
         // what_a_television_transmission_costs -- --nocapture`.
-        let mut file = None;
+        let file;
         let stream = match std::env::var_os("SR_TX_RADIO").is_some() {
             #[cfg(not(feature = "hackrf"))]
             true => panic!("SR_TX_RADIO needs a build with the hackrf feature"),
@@ -10778,7 +10782,6 @@ vectors:
             Some(0),
             "the change is not in the patch the interface diffs"
         );
-        let mut plan = plan;
         plan.edits = rx.edits();
         rx.rebuild(&plan).unwrap();
         assert!(rx.tx_settled());

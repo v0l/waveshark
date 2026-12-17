@@ -2264,3 +2264,16 @@ pub const VOICE_DECISION_INDEX: [usize; 57] = [
     99, 100, 100, 100, 101, 101, 101, 102, 102, 102, 107, 107, 107, 107, 107, 107, 107, 107, 107,
     107, 107, 107, 107, 107, 107, 107, 107, 107, 107, 107, 107, 107, 107,
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::GAINS;
+
+    #[test]
+    fn rounded_gains_equal_the_old_literals_parsed_as_f32() {
+        for old in ["-2.558260", "-2.382850", "3.076390", "4.444150"] {
+            let want: f32 = old.parse().unwrap();
+            assert!(GAINS.iter().any(|g| g.to_bits() == want.to_bits()), "{old} missing");
+        }
+    }
+}

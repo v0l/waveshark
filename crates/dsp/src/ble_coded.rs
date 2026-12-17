@@ -283,6 +283,12 @@ pub fn encode_packet(channel: u8, pdu: &[u8], coding: Coding) -> Vec<bool> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn despread_s8_averages_groups_of_four_and_drops_the_tail() {
+        let symbols = [1.0, 1.0, -1.0, -1.0, 0.5, 0.5, 0.5, 0.5, 9.0, 9.0];
+        assert_eq!(despread(&symbols, Coding::S8), vec![1.0, 0.0]);
+    }
+
     fn soft(bits: &[bool]) -> Vec<f32> {
         bits.iter().map(|&b| if b { 1.0 } else { -1.0 }).collect()
     }

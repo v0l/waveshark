@@ -102,7 +102,7 @@ impl Messages {
     /// Newest first, which is the order anybody reads a message list in.
     pub fn recent(&self) -> Vec<&Message> {
         let mut v: Vec<&Message> = self.seen.iter().collect();
-        v.sort_by(|a, b| b.last.cmp(&a.last));
+        v.sort_by_key(|m| std::cmp::Reverse(m.last));
         v
     }
 

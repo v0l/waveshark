@@ -22,7 +22,7 @@ struct Places {
 
 pub fn geocoder() -> &'static dyn Geocoder {
     static BACKEND: OnceLock<Box<dyn Geocoder>> = OnceLock::new();
-    BACKEND.get_or_init(|| Box::new(datasets::geocode::Pdok::default())).as_ref()
+    BACKEND.get_or_init(|| Box::new(datasets::geocode::Pdok)).as_ref()
 }
 
 fn places() -> &'static Places {
@@ -45,7 +45,7 @@ fn places() -> &'static Places {
                     },
                 );
                 if let Some(ctx) = p.repaint.lock().as_ref() {
-                    crate::window::repaint(&ctx);
+                    crate::window::repaint(ctx);
                 }
                 std::thread::sleep(SPACING);
             }

@@ -376,7 +376,7 @@ pub fn browse(dir: &std::path::Path, most: usize) -> Vec<Entry> {
             break;
         }
     }
-    out.sort_by(|a, b| b.call.at_us.cmp(&a.call.at_us));
+    out.sort_by_key(|r| std::cmp::Reverse(r.call.at_us));
     out.truncate(most);
     out
 }

@@ -4709,7 +4709,7 @@ mod tests {
         // the hit test runs at that moment. A tolerance at or under the
         // threshold means the pointer has always already left the marker, and
         // every attempt to drag a channel pans the view instead.
-        assert!(GRAB_PX > 6.0);
+        const { assert!(GRAB_PX > 6.0) };
     }
 
     #[test]

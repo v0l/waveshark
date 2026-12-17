@@ -339,7 +339,7 @@ fn params(yuv: Yuv) -> [u8; 32] {
         m.blue_u(),
     ];
     let mut out = [0u8; 32];
-    for (chunk, v) in out.chunks_exact_mut(4).zip(values) {
+    for (chunk, v) in out.as_chunks_mut::<4>().0.iter_mut().zip(values) {
         chunk.copy_from_slice(&v.to_ne_bytes());
     }
     out

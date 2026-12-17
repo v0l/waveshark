@@ -997,7 +997,7 @@ pub fn draw(
             (false, true) => "idle",
             (false, false) => node.kind.as_str(),
         };
-        stage(&p, r, &node.label, kind, node.idle, Some(&node.cost).filter(|_| !node.idle));
+        stage(&p, r, &node.label, kind, node.idle, (!node.idle).then_some(&node.cost));
         if node.kind == "scope" {
             let frame = scopes.iter().find(|(id, _)| *id == node.id.0).map(|(_, f)| f);
             paint_scope(ui.ctx(), &p, r, node.id.0, frame);

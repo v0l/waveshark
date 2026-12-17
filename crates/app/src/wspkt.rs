@@ -583,7 +583,9 @@ fn take_iq(b: &[u8]) -> Option<Arc<IqBurst>> {
         false => t.rest().into(),
     };
     let samples = raw
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .take(n)
         .map(|c| {
             let i = i16::from_le_bytes([c[0], c[1]]) as f32 / 32767.0;

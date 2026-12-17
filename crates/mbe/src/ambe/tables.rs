@@ -1163,3 +1163,21 @@ pub const TONES: [(i32, &str, f64, f64); 154] = [
     (162, "BUSY TONE", 620.0, 480.0),
     (163, "CALL PROGRESS", 490.0, 350.0),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::{DIFFERENTIAL_GAINS, PRBA24};
+
+    #[test]
+    fn rounded_gains_equal_the_old_literals_parsed_as_f32() {
+        for old in ["2.227970", "3.020630", "3.322570", "3.696650", "4.543700"] {
+            let want: f32 = old.parse().unwrap();
+            assert!(
+                DIFFERENTIAL_GAINS.iter().any(|g| g.0.to_bits() == want.to_bits()),
+                "{old} missing"
+            );
+        }
+        let want: f32 = "1.066190".parse().unwrap();
+        assert!(PRBA24.iter().any(|g| g.0.to_bits() == want.to_bits()));
+    }
+}

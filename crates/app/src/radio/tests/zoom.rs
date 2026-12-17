@@ -381,7 +381,7 @@ fn screen_at_744(mode: Option<&str>) -> Option<ScreenRun> {
     }
     let mut speeds = Vec::new();
     let started = common::time::Instant::now();
-    for (i, chunk) in buf.samples.chunks_exact(BLOCK).enumerate() {
+    for (i, chunk) in buf.samples.as_chunks::<BLOCK>().0.iter().enumerate() {
         let due = started + common::time::Duration::from_secs_f64(i as f64 * block_secs / PACE_X);
         std::thread::sleep(due.saturating_duration_since(common::time::Instant::now()));
         let t = common::time::Instant::now();

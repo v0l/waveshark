@@ -1065,9 +1065,10 @@ mod tests {
             at: 0,
             len: 0,
         };
-        let mut st = CallsState::default();
-        st.recordings =
-            vec![call("M0ABC", "ALL", 434_000_000, 2), call("M0XYZ", "GB7XX", 430_512_500, 1)];
+        let mut st = CallsState {
+            recordings: vec![call("M0ABC", "ALL", 434_000_000, 2), call("M0XYZ", "GB7XX", 430_512_500, 1)],
+            ..CallsState::default()
+        };
         assert_eq!(st.filtered().len(), 2, "an empty filter hides nothing");
 
         st.filter = "m0abc".into();

@@ -83,7 +83,7 @@ pub fn snapshot() -> Vec<(&'static str, Acc)> {
         .and_then(|g| g.as_ref())
         .map(|m| m.iter().map(|(k, v)| (*k, *v)).collect())
         .unwrap_or_default();
-    v.sort_by(|a: &(&str, Acc), b| b.1.total.cmp(&a.1.total));
+    v.sort_by_key(|a: &(&str, Acc)| std::cmp::Reverse(a.1.total));
     v
 }
 

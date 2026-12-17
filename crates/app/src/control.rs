@@ -172,7 +172,7 @@ impl Controls {
     fn forget(&mut self, now: Instant) {
         self.seen.retain(|c| c.age(now) < FORGET);
         if self.seen.len() > MAX_LINKS {
-            self.seen.sort_by(|a, b| b.last.cmp(&a.last));
+            self.seen.sort_by_key(|c| std::cmp::Reverse(c.last));
             self.seen.truncate(MAX_LINKS);
         }
     }
@@ -180,7 +180,7 @@ impl Controls {
     /// Every link, most recently heard first.
     pub fn active(&self, now: Instant) -> Vec<&Control> {
         let mut v: Vec<&Control> = self.seen.iter().filter(|c| c.age(now) < FORGET).collect();
-        v.sort_by(|a, b| b.last.cmp(&a.last));
+        v.sort_by_key(|c| std::cmp::Reverse(c.last));
         v
     }
 
