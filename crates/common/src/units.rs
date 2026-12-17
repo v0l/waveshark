@@ -23,9 +23,6 @@ macro_rules! hz_newtype {
         pub struct $name(pub u64);
 
         impl $name {
-            pub const fn hz(v: u64) -> Self {
-                Self(v)
-            }
             pub const fn khz(v: u64) -> Self {
                 Self(v * 1_000)
             }
@@ -102,7 +99,7 @@ mod tests {
     fn display_scales() {
         assert_eq!(Hz::mhz(433).to_string(), "433.0000 MHz");
         assert_eq!(Sps::mhz(20).to_string(), "20.0000 MS/s");
-        assert_eq!(Hz::hz(700).to_string(), "700 Hz");
+        assert_eq!(Hz(700).to_string(), "700 Hz");
     }
 
     #[test]

@@ -642,12 +642,12 @@ mod tests {
     use super::*;
 
     fn d(media: &'static str) -> Decoded {
-        Decoded::bytes("test", Hz::hz(1), 0.0, vec![1, 2, 3]).with_media(media)
+        Decoded::bytes("test", Hz(1), 0.0, vec![1, 2, 3]).with_media(media)
     }
 
     #[test]
     fn a_plain_frame_defaults_to_opaque_bytes() {
-        let f = Decoded::bytes("fineoffset", Hz::hz(433_920_000), 0.0, vec![0xAB]);
+        let f = Decoded::bytes("fineoffset", Hz(433_920_000), 0.0, vec![0xAB]);
         assert_eq!(f.media_type, media::BYTES);
         assert!(!f.is_image());
     }

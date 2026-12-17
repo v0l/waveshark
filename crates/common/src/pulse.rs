@@ -1058,7 +1058,7 @@ impl VideoFrame {
         match self.pixels {
             Pixels::Rgb8 => Cow::Borrowed(&self.samples),
             Pixels::Rgba8 => {
-                Cow::Owned(self.samples.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect())
+                Cow::Owned(self.samples.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect())
             }
             Pixels::Luma8 => Cow::Owned(self.samples.iter().flat_map(|&v| [v, v, v]).collect()),
             Pixels::Yuv420(yuv) => Cow::Owned(self.yuv_to_rgb(yuv)),

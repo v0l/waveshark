@@ -79,7 +79,7 @@ fn ook_chain() -> Vec<NodeSpec> {
 }
 
 fn make_bank() -> ChannelBank {
-    ChannelBank::new(CHANNELS, 12, RATE, Hz::hz(433_920_000))
+    ChannelBank::new(CHANNELS, 12, RATE, Hz(433_920_000))
 }
 
 #[test]

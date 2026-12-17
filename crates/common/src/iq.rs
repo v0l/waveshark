@@ -114,7 +114,7 @@ impl SampleFormat {
                 // leaves a small DC spike that the waterfall will show as a
                 // permanent centre spur.
                 const SCALE: f32 = 1.0 / 127.5;
-                for c in raw.chunks_exact(2) {
+                for c in raw.as_chunks::<2>().0 {
                     out.push(C32::new(
                         (c[0] as f32 - 127.5) * SCALE,
                         (c[1] as f32 - 127.5) * SCALE,
@@ -123,20 +123,20 @@ impl SampleFormat {
             }
             Self::Cs8 => {
                 const SCALE: f32 = 1.0 / 128.0;
-                for c in raw.chunks_exact(2) {
+                for c in raw.as_chunks::<2>().0 {
                     out.push(C32::new(c[0] as i8 as f32 * SCALE, c[1] as i8 as f32 * SCALE));
                 }
             }
             Self::Cs16 => {
                 const SCALE: f32 = 1.0 / 32768.0;
-                for c in raw.chunks_exact(4) {
+                for c in raw.as_chunks::<4>().0 {
                     let i = i16::from_le_bytes([c[0], c[1]]);
                     let q = i16::from_le_bytes([c[2], c[3]]);
                     out.push(C32::new(i as f32 * SCALE, q as f32 * SCALE));
                 }
             }
             Self::Cf32 => {
-                for c in raw.chunks_exact(8) {
+                for c in raw.as_chunks::<8>().0 {
                     let i = f32::from_le_bytes([c[0], c[1], c[2], c[3]]);
                     let q = f32::from_le_bytes([c[4], c[5], c[6], c[7]]);
                     out.push(C32::new(i, q));

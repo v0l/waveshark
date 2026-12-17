@@ -157,7 +157,7 @@ fn a_pager_transmission_somewhere_in_the_span_becomes_a_page() {
     // A 1200 baud POCSAG page, keyed at 4.5 kHz deviation, 310 kHz above
     // the centre of a 2.4 MS/s span, in noise. Nothing names the frequency.
     let rate = 2_400_000.0;
-    let center = Hz::hz(439_800_000);
+    let center = Hz(439_800_000);
     let offset = 310_000.0;
     let contents = decode::pocsag::encode(
         1_234_568,
@@ -217,7 +217,7 @@ fn a_lora_burst_somewhere_in_the_span_is_named_a_chirp() {
     // preamble and thirty of payload, 150 kHz below the centre of a 2.4 MS/s
     // span, in noise.
     let rate = 2_400_000.0;
-    let center = Hz::hz(869_500_000);
+    let center = Hz(869_500_000);
     let offset = -150_000.0;
     let bw = 125_000.0;
     let symbol = (rate * 512.0 / bw) as usize;
@@ -283,7 +283,7 @@ fn an_m17_transmission_anywhere_in_the_span_is_found_and_read() {
     use dsp::m17::{BAUD, DEVIATION_HZ, Kind, fec, frame_symbols, preamble_symbols};
 
     let rate = 2_400_000.0;
-    let center = Hz::hz(433_000_000);
+    let center = Hz(433_000_000);
     // Nowhere near the calling channel, and not on any grid.
     let offset = 417_300.0;
 
@@ -686,7 +686,7 @@ fn z_wave_read(pk: &[common::packet::Packet]) -> Vec<(u64, u8)> {
 
 #[test]
 fn z_wave_at_all_three_rates_is_read_and_868_49_is_not() {
-    let center = Hz::hz(868_200_000);
+    let center = Hz(868_200_000);
     let mut noise = gaussian(0x5DEE_CE66_D1CE_4E5B, 0.02);
     let mut iq: Vec<C32> = (0..300_000).map(|_| noise()).collect();
     z_wave_burst(&mut iq, &mut noise, center, 868_490_000.0, 40_000.0, 0x44);
@@ -702,7 +702,7 @@ fn z_wave_at_all_three_rates_is_read_and_868_49_is_not() {
 
 #[test]
 fn z_wave_up_to_24_khz_off_is_built_on_open_since_the_classifier_misses_40_kbit_s() {
-    let center = Hz::hz(868_200_000);
+    let center = Hz(868_200_000);
     let (mut frames, mut rows) = (Vec::new(), Vec::new());
     for (hz, baud) in
         [(868_420_000.0, 19_200.0), (868_420_000.0, 40_000.0), (868_400_000.0, 100_000.0)]
