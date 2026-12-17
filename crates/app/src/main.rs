@@ -734,7 +734,7 @@ fn replay_log(path: &std::path::Path) -> anyhow::Result<()> {
 /// switch as the interactive receiver, so what this prints is what the
 /// window would list, one line per packet in the list's columns. For a
 /// capture on disk, `--replay` does the same from the file.
-fn scan(
+struct Scan {
     mhz: f64,
     span_khz: f64,
     want: Option<String>,
@@ -745,7 +745,10 @@ fn scan(
     ha: Option<nodes::Publish>,
     dc_on: bool,
     print: bool,
-) {
+}
+
+fn scan(options: Scan) {
+    let Scan { mhz, span_khz, want, packet_log, survey, gps, location, ha, dc_on, print } = options;
     use common::{Hz, Sps};
     eprintln!("listing radios");
     let all = devices::list();
@@ -1579,22 +1582,22 @@ fn run(args: Args) -> eframe::Result<()> {
             .map(|f| if f.as_os_str().is_empty() { None } else { Some(f) })
             .map(|f| f.or_else(wspkt::PacketLog::default_survey_path))
             .unwrap_or(None);
-        scan(
-            args.tune.first().copied().unwrap_or(433.92),
-            args.span.unwrap_or(2_400.0),
-            args.device.clone(),
-            log,
+        scan(Scan {
+            mhz: args.tune.first().copied().unwrap_or(433.92),
+            span_khz: args.span.unwrap_or(2_400.0),
+            want: args.device.clone(),
+            packet_log: log,
             survey,
-            args.gps.clone(),
-            args.location,
-            args.ha_broker.clone().map(|mut p| {
+            gps: args.gps.clone(),
+            location: args.location,
+            ha: args.ha_broker.clone().map(|mut p| {
                 p.spaces =
                     args.ha_spaces.clone().unwrap_or_else(|| session::DEFAULT_HA_SPACES.into());
                 p
             }),
-            !args.no_dc,
-            args.print_log,
-        );
+            dc_on: !args.no_dc,
+            print: args.print_log,
+        });
         return Ok(());
     }
     if let Some(path) = &args.replay {

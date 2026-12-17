@@ -162,13 +162,6 @@ impl Segments {
         }
     }
 
-    /// Pretend the folder was last measured long ago, so the next refresh
-    /// actually looks. For tests of what the interface reads.
-    #[cfg(test)]
-    pub fn forget_measurement(&mut self) {
-        self.measured -= Duration::from_secs(60);
-    }
-
     /// Delete whole segments, oldest first, until the folder is back under
     /// its limit. The segment being written is never a candidate: it holds
     /// the records somebody is watching arrive.

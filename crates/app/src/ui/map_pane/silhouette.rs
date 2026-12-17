@@ -36,7 +36,7 @@ pub(super) fn draw(p: &egui::Painter, at: Pos2, class: Class, course_deg: f64, c
 }
 
 fn textures(ctx: &egui::Context, class: Class) -> [TextureHandle; 2] {
-    let id = egui::Id::new(("silhouette", class));
+    let id = egui::Id::unique(("silhouette", class));
     if let Some(t) = ctx.data(|d| d.get_temp::<[TextureHandle; 2]>(id)) {
         return t;
     }

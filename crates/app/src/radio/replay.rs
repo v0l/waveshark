@@ -145,6 +145,7 @@ pub fn scan_with_recorder(
 /// The point of recording bursts is to be able to try again without waiting
 /// for a device to transmit, so replay has to go through the same code the
 /// receiver does, not a simplified copy of it.
+#[cfg(test)]
 pub fn replay(path: impl AsRef<std::path::Path>) -> anyhow::Result<Vec<crate::row::Reception>> {
     replay_as(path, sources::FileMeta::default())
 }

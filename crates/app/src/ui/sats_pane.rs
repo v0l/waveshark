@@ -487,7 +487,7 @@ fn fixed_card(
             });
         },
     );
-    let id = ui.id().with(f.norad).with("fixed");
+    let id = ui.scope_id().with(f.norad).with("fixed");
     (pressed.point, pressed.point_at) = point;
     let hit = card_hit(ui, id, inner.response.rect, &[pressed.table, pressed.point_at]);
     egui::InnerResponse::new(pressed, hit)
@@ -697,7 +697,7 @@ fn pass_card(
     // The card is clickable underneath, but not where a button is: an
     // interaction added over the icons takes every press, so the card claims
     // the pointer only where no icon is under it.
-    let id = ui.id().with(u.norad).with(u.pass.rise_s);
+    let id = ui.scope_id().with(u.norad).with(u.pass.rise_s);
     (pressed.point, pressed.point_at) = point;
     let hit = card_hit(ui, id, inner.response.rect, &[pressed.table, pressed.point_at]);
     egui::InnerResponse::new(pressed, hit)

@@ -100,7 +100,7 @@ impl App {
             Settings::Agent => "Agent",
             Settings::App => crate::i18n::t("settings.title"),
         };
-        let r = egui::containers::Modal::new(egui::Id::new(title))
+        let r = egui::containers::Modal::new(egui::Id::unique(title))
             .backdrop_color(Color32::from_black_alpha(150))
             .show(ctx, |ui| {
                 ui.set_width(match which {
@@ -2572,7 +2572,7 @@ impl App {
         }
         let mut close = false;
         let mut apply = false;
-        let r = egui::containers::Modal::new(egui::Id::new("wigle"))
+        let r = egui::containers::Modal::new(egui::Id::unique("wigle"))
             .backdrop_color(Color32::from_black_alpha(150))
             .show(ctx, |ui| {
                 ui.set_width(520.0);
@@ -2689,7 +2689,7 @@ impl App {
         // clicked: there is nothing here to type wrongly on the way.
         let (mut on, mut lookup) = self.setting(|s| (s.beacondb_on, s.beacondb_lookup));
         let (was_on, was_lookup) = (on, lookup);
-        let r = egui::containers::Modal::new(egui::Id::new("beacondb"))
+        let r = egui::containers::Modal::new(egui::Id::unique("beacondb"))
             .backdrop_color(Color32::from_black_alpha(150))
             .show(ctx, |ui| {
                 ui.set_width(520.0);
@@ -2775,7 +2775,7 @@ impl App {
         }
         let mut close = false;
         let mut apply = false;
-        let r = egui::containers::Modal::new(egui::Id::new("homeassistant"))
+        let r = egui::containers::Modal::new(egui::Id::unique("homeassistant"))
             .backdrop_color(Color32::from_black_alpha(150))
             .show(ctx, |ui| {
                 ui.set_width(520.0);
@@ -2967,7 +2967,7 @@ impl App {
         let mut find: Option<crate::directories::Directory> = None;
         let mut link = None;
         let connecting = self.joining.as_ref().map(|j| j.host.clone());
-        let r = egui::containers::Modal::new(egui::Id::new("add-remote"))
+        let r = egui::containers::Modal::new(egui::Id::unique("add-remote"))
             .backdrop_color(Color32::from_black_alpha(150))
             .show(ctx, |ui| {
                 ui.set_width(520.0);
@@ -3156,7 +3156,7 @@ impl App {
         let tally = d.tally();
         let (mut close, mut tune): (bool, Option<(String, String)>) = (false, None);
         let connecting = self.joining.as_ref().map(|j| j.host.clone());
-        let r = egui::containers::Modal::new(egui::Id::new(("find-directory", d.title())))
+        let r = egui::containers::Modal::new(egui::Id::unique(("find-directory", d.title())))
             .backdrop_color(Color32::from_black_alpha(150))
             .show(ctx, |ui| {
                 ui.set_width(560.0);
@@ -3264,7 +3264,7 @@ impl App {
             return;
         };
         let (mut close, mut open) = (false, false);
-        let r = egui::containers::Modal::new(egui::Id::new("describe-capture"))
+        let r = egui::containers::Modal::new(egui::Id::unique("describe-capture"))
             .backdrop_color(Color32::from_black_alpha(150))
             .show(ctx, |ui| {
                 ui.set_width(520.0);

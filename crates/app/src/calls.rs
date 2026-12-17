@@ -175,11 +175,6 @@ impl Calls {
         }
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub fn is_empty(&self) -> bool {
-        self.seen.is_empty()
-    }
-
     pub fn len(&self) -> usize {
         self.seen.len()
     }
@@ -325,10 +320,6 @@ mod tests {
     use super::*;
     use crate::mix::heard::LiveCall;
     use common::{Over, Secrecy};
-
-    fn t(secs: u64) -> Instant {
-        Instant::now() + Duration::from_secs(secs)
-    }
 
     /// A report from the audio bus, which is where every call comes from.
     ///

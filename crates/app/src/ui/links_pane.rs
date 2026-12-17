@@ -246,7 +246,7 @@ fn link_row(
             line.show(ui);
         },
     );
-    ui.interact(inner.response.rect, ui.id().with(l.title()), Sense::click())
+    ui.interact(inner.response.rect, ui.scope_id().with(l.title()), Sense::click())
 }
 
 /// One packet inside a followed link.

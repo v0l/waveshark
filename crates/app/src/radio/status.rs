@@ -550,14 +550,6 @@ impl Status {
 
     /// What is being heard now: everything the bus mixed last block, by
     /// system, frequency, group and caller, with its level.
-    /// What the audio bus is mixing, for anything that wants to ask. No pane
-    /// draws it: the call list is where a conversation appears and the strip
-    /// is where a channel does.
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub fn playing(&self) -> Vec<crate::mix::bus::Playing> {
-        self.playing.lock().clone()
-    }
-
     /// Every fader as the strip draws it.
     pub fn strips(&self) -> Strips {
         self.strips.lock().clone()

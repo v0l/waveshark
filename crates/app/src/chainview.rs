@@ -558,7 +558,7 @@ fn param_control(
 ) -> Control {
     use pipeline::param::{ParamRange, ParamValue};
     let name = if prm.label.is_empty() { prm.name.clone() } else { prm.label.clone() };
-    let key = ui.id().with(("draft", salt, &prm.name));
+    let key = ui.scope_id().with(("draft", salt, &prm.name));
     let mut out = Control::Nothing;
     let rebuilds = "Changing this rebuilds the chain.";
     if !matches!(shown, ParamValue::Bool(_)) {

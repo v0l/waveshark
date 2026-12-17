@@ -39,6 +39,7 @@ pub fn quantise(db: f32) -> u8 {
     v.round().clamp(0.0, 255.0) as u8
 }
 
+#[cfg(test)]
 pub fn dequantise(v: u8) -> f32 {
     DB_BASE + v as f32 * DB_STEP
 }
@@ -344,6 +345,7 @@ impl Heat {
     }
 
     /// The frequency a bin holds, in hertz.
+    #[cfg(test)]
     pub fn bin_hz(&self, bin: usize) -> f64 {
         if self.bins == 0 {
             return self.center.as_f64();

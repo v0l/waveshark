@@ -44,6 +44,7 @@ static OPENED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::
 
 impl Radio {
     /// Devices opened so far, counting each start of a radio thread.
+    #[cfg(test)]
     pub fn opened() -> usize {
         OPENED.load(Ordering::Relaxed)
     }
@@ -120,13 +121,8 @@ impl Radio {
                 let built = RadioThread::with_device(
                     dev,
                     None,
-                    center,
-                    rate,
-                    0.0,
-                    fft,
-                    cmd_rx,
-                    frame_tx,
-                    dec_tx,
+                    Tuning { center, rate, offset: 0.0, fft },
+                    Links { cmd: cmd_rx, frames: frame_tx, decodes: dec_tx },
                     &st,
                     || {},
                 );

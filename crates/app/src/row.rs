@@ -13,7 +13,7 @@
 use common::time::Instant;
 
 use common::Modulation;
-use common::packet::{FactKind, Integrity, Packet, Symbols};
+use common::packet::{Integrity, Packet, Symbols};
 
 /// What a burst nothing claimed is called, everywhere it is asked about.
 pub const UNKNOWN: &str = "unknown";
@@ -87,8 +87,9 @@ impl Reception {
 
     /// Whether somebody wrote what it carries, which is the message view's
     /// entry condition and the decoder's own statement.
+    #[cfg(test)]
     pub fn written(&self) -> bool {
-        self.packet.carries().has(FactKind::Message)
+        self.packet.carries().has(common::packet::FactKind::Message)
     }
 
     /// What this row says, in words: the statements its decoders made, or

@@ -32,6 +32,8 @@ pub(super) struct Transcript<'a> {
     pub settings: &'a crate::session::Settings,
 }
 
+type Asked = (Option<bool>, bool, Option<String>, Option<String>);
+
 /// What the pane wants done that it cannot do itself.
 pub(super) enum Action {
     /// Throw the transcript away.
@@ -210,7 +212,7 @@ impl Transcript<'_> {
         // The header and the body of a card are drawn by two closures at
         // once, so what they ask for is collected rather than pushed.
         let asked = self.st.asked;
-        let want: std::cell::RefCell<(Option<bool>, bool, Option<String>, Option<String>)> =
+        let want: std::cell::RefCell<Asked> =
             std::cell::RefCell::new((None, false, None, None));
         egui::Frame::NONE.inner_margin(egui::Margin::symmetric(12, 0)).show(ui, |ui| {
             panel::card(

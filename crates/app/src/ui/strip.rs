@@ -17,6 +17,24 @@ pub(super) enum Action {
 }
 
 /// The strip, over the levels it sets.
+pub(super) struct ChannelTx<'a> {
+    pub keyed: Option<(u64, bool)>,
+    pub mic: f32,
+    pub mic_clipped: bool,
+    pub vox: (f32, bool),
+    pub keying: &'a mut crate::ui::state::Keying,
+    pub cmds: &'a mut Vec<Cmd>,
+    pub chain: Option<&'a pipeline::graph::Topology>,
+    pub sub_file: Option<&'a SubFile>,
+    pub sub_pick: &'a mut super::state::SubPick,
+    pub capture: Option<&'a crate::radio::TxCapture>,
+    pub capture_pick: &'a mut super::state::CapturePick,
+    pub files: &'a mut super::state::FilePick,
+    pub air: &'a crate::agent::channel::AgentChannel,
+    pub air_fault: Option<&'static str>,
+    pub open: bool,
+}
+
 pub(super) struct Strip<'a> {
     pub st: &'a mut AudioState,
     pub radio: Option<&'a Radio>,
@@ -879,25 +897,24 @@ impl Strip<'_> {
     /// There is no mode here. A channel is one frequency and one mode, and it
     /// transmits in the mode it receives: a radio that listens in NFM and
     /// keys up in AM cannot be worked by whoever is on the other end.
-    fn channel_tx(
-        ui: &mut egui::Ui,
-        ch: &mut Channel,
-        keyed: Option<(u64, bool)>,
-        mic: f32,
-        mic_clipped: bool,
-        vox: (f32, bool),
-        keying: &mut crate::ui::state::Keying,
-        cmds: &mut Vec<Cmd>,
-        chain: Option<&pipeline::graph::Topology>,
-        sub_file: Option<&SubFile>,
-        sub_pick: &mut super::state::SubPick,
-        capture: Option<&crate::radio::TxCapture>,
-        capture_pick: &mut super::state::CapturePick,
-        files: &mut super::state::FilePick,
-        air: &crate::agent::channel::AgentChannel,
-        air_fault: Option<&'static str>,
-        open: bool,
-    ) -> bool {
+    fn channel_tx(ui: &mut egui::Ui, ch: &mut Channel, inputs: ChannelTx<'_>) -> bool {
+        let ChannelTx {
+            keyed,
+            mic,
+            mic_clipped,
+            vox,
+            keying,
+            cmds,
+            chain,
+            sub_file,
+            sub_pick,
+            capture,
+            capture_pick,
+            files,
+            air,
+            air_fault,
+            open,
+        } = inputs;
         let mut changed = false;
         // Nothing to draw for a mode with no modulator behind it. A dead key
         // and a line of apology take as much room as the controls do and
@@ -1758,21 +1775,23 @@ impl Strip<'_> {
                                 && Self::channel_tx(
                                     ui,
                                     ch,
-                                    keyed,
-                                    mic,
-                                    mic_clipped,
-                                    vox,
-                                    &mut self.st.keying,
-                                    self.cmds,
-                                    self.chain,
-                                    sub_file.as_ref(),
-                                    &mut self.st.sub_pick,
-                                    capture.as_ref(),
-                                    &mut self.st.capture_pick,
-                                    self.files,
-                                    self.air,
-                                    self.air_fault,
-                                    open,
+                                    ChannelTx {
+                                        keyed,
+                                        mic,
+                                        mic_clipped,
+                                        vox,
+                                        keying: &mut self.st.keying,
+                                        cmds: self.cmds,
+                                        chain: self.chain,
+                                        sub_file: sub_file.as_ref(),
+                                        sub_pick: &mut self.st.sub_pick,
+                                        capture: capture.as_ref(),
+                                        capture_pick: &mut self.st.capture_pick,
+                                        files: self.files,
+                                        air: self.air,
+                                        air_fault: self.air_fault,
+                                        open,
+                                    },
                                 )
                             {
                                 tune = Some(i);

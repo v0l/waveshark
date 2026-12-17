@@ -269,7 +269,7 @@ impl MapView {
         if open {
             for (i, (key, label)) in named.iter().enumerate() {
                 let at = switch_row(panel, i);
-                let r = ui.interact(at, ui.id().with(("map-layer", *key)), Sense::click());
+                let r = ui.interact(at, ui.scope_id().with(("map-layer", *key)), Sense::click());
                 if r.clicked() {
                     let on = self.layers.on(key);
                     self.layers.set(key, !on);
@@ -476,7 +476,7 @@ impl MapView {
             let size = g.size();
             if let Some(url) = link {
                 let hit = Rect::from_min_size(at, size).expand2(Vec2::new(2.0, 3.0));
-                let r = ui.interact(hit, ui.id().with(("map-credit", url)), Sense::click());
+                let r = ui.interact(hit, ui.scope_id().with(("map-credit", url)), Sense::click());
                 if r.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                     let y = at.y + size.y - 1.0;

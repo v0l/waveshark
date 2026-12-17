@@ -1037,8 +1037,7 @@ impl Receiver {
             &was,
             pipeline::graph::GRAPH_INPUT,
             &transmit,
-            &mut ring,
-            &mut sinks,
+            Handed { ring: &mut ring, tx: &mut sinks },
             false,
         )
         .and_then(|(_, _, _, out, _)| {
@@ -1342,8 +1341,7 @@ impl Receiver {
             &self.patch,
             pipeline::graph::GRAPH_INPUT,
             &patch,
-            &mut ring,
-            &mut tx_sinks,
+            Handed { ring: &mut ring, tx: &mut tx_sinks },
             retuned,
         ) {
             Ok(v) => v,
@@ -5056,16 +5054,21 @@ fn switch_off(graph: &mut Graph, patch: &crate::patch::Patch) {
     }
 }
 
+struct Handed<'a> {
+    ring: &'a mut Option<RecordRing>,
+    tx: &'a mut Option<TxSinks>,
+}
+
 fn add_patch(
     b: &mut GraphBuilder,
     pool: &mut HashMap<u64, NodePart>,
     was: &crate::patch::Patch,
     span: Out,
     patch: &crate::patch::Patch,
-    ring: &mut Option<RecordRing>,
-    tx: &mut Option<TxSinks>,
+    handed: Handed<'_>,
     retuned: bool,
 ) -> Result<Built> {
+    let Handed { ring, tx } = handed;
     use crate::patch::Source;
     use pipeline::registry::SettingsExt;
     let reg = registry();

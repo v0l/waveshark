@@ -47,16 +47,21 @@ pub(super) fn derive_tx(
     keyed.or_else(|| plan.channels.iter().find_map(|c| tx_plan_for(c, plan.center)))
 }
 
+pub(super) struct KeyUpInputs<'a> {
+    pub mic: &'a Option<Arc<dyn audio::AudioSource>>,
+    pub voice: &'a Option<std::sync::Arc<dyn audio::AudioSource>>,
+    pub sub: &'a Option<SubFile>,
+}
+
 pub(super) fn key_up(
     dev: &mut dyn common::Device,
     ch: &ChannelSpec,
     tx: &TxSpec,
     center: Hz,
     gain_db: f32,
-    mic: &Option<Arc<dyn audio::AudioSource>>,
-    voice: &Option<std::sync::Arc<dyn audio::AudioSource>>,
-    sub: &Option<SubFile>,
+    inputs: KeyUpInputs<'_>,
 ) -> common::Result<(crate::chain::TxPlan, crate::chain::TxSinks)> {
+    let KeyUpInputs { mic, voice, sub } = inputs;
     // Where the channel transmits: its own frequency plus the repeater
     // shift, which is zero for simplex.
     let on_air = Hz((center.as_f64() + ch.offset_hz + tx.shift_hz).max(0.0) as u64);
@@ -647,9 +652,7 @@ impl<'a, R: Fn()> RadioThread<'a, R> {
             &tx,
             self.plan.center,
             self.tx.gain_db,
-            &mic,
-            &self.voice,
-            &self.tx.sub_file,
+            KeyUpInputs { mic: &mic, voice: &self.voice, sub: &self.tx.sub_file },
         );
         let (tx_plan, mut sinks) = match up {
             Ok(got) => got,

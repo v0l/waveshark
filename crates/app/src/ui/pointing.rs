@@ -88,7 +88,7 @@ impl PointingModal<'_> {
             st.best = Some((v, kind.name()));
         }
         let up = look.is_some_and(|l| l.el_deg > 0.0);
-        let r = egui::containers::Modal::new(egui::Id::new("sat-pointing"))
+        let r = egui::containers::Modal::new(egui::Id::unique("sat-pointing"))
             .backdrop_color(Color32::from_black_alpha(150))
             .show(ctx, |ui| {
                 ui.set_width(WIDTH);

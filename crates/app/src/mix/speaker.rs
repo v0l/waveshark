@@ -55,6 +55,7 @@ impl SpeakerNode {
         self.sink.take()
     }
 
+    #[cfg(test)]
     pub fn has_sink(&self) -> bool {
         self.sink.is_some()
     }

@@ -237,7 +237,7 @@ fn picture(ui: &mut egui::Ui, st: &mut VideoState, osd: &Osd) {
         }
     };
     let rect = shown.unwrap_or(area);
-    let resp = ui.interact(rect, ui.id().with("osd"), Sense::click());
+    let resp = ui.interact(rect, ui.scope_id().with("osd"), Sense::click());
     ui.allocate_rect(area, Sense::hover());
 
     let now = common::time::Instant::now();

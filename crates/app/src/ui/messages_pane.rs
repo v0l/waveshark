@@ -178,7 +178,7 @@ fn message_card(ui: &mut egui::Ui, m: &Message, now: common::time::Instant) -> e
     );
     // The same gesture as the call list: clicking a card puts the dial on
     // the channel it was heard on.
-    ui.interact(inner.response.rect, ui.id().with(m.first).with(&m.text), Sense::click())
+    ui.interact(inner.response.rect, ui.scope_id().with(m.first).with(&m.text), Sense::click())
 }
 
 /// How long ago, short enough for the corner of a header.

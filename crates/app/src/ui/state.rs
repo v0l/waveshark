@@ -1431,11 +1431,6 @@ impl FilePick {
         ));
     }
 
-    /// Whether a dialog is up, so a second button press does nothing.
-    pub fn busy(&self) -> bool {
-        self.going.is_some()
-    }
-
     /// Send what the dialog came back with, once it has.
     pub fn poll(&mut self, cmds: &mut Vec<crate::radio::Cmd>) {
         if self.going.as_ref().is_none_or(|(.., p)| p.ready().is_none()) {

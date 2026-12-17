@@ -168,20 +168,9 @@ impl PacketLog {
         self.seg.full()
     }
 
-    pub fn refresh_folder(&mut self) {
-        self.seg.refresh_folder();
-    }
-
     /// Put everything buffered on the disk now
     pub fn flush(&mut self) {
         self.seg.flush();
-    }
-
-    /// A chance to write, called between blocks whether or not anything
-    /// arrived, so a band that went quiet still gets its last burst down
-    pub fn tick(&mut self) {
-        self.seg.flush_due();
-        self.seg.refresh_folder();
     }
 
     /// Write one reception's evidence
@@ -668,11 +657,13 @@ pub fn read(path: impl AsRef<std::path::Path>) -> std::io::Result<Vec<Packet>> {
 /// decompressed, so a day of a busy band does not fit in the memory of the
 /// machine that recorded it. Anything walking a log rather than searching it
 /// should come through here.
+#[cfg(test)]
 pub struct Records<R: std::io::BufRead> {
     r: R,
     started: bool,
 }
 
+#[cfg(test)]
 impl<R: std::io::BufRead> Records<R> {
     pub fn new(r: R) -> Self {
         Self { r, started: false }
@@ -685,6 +676,7 @@ impl<R: std::io::BufRead> Records<R> {
     }
 }
 
+#[cfg(test)]
 impl<R: std::io::BufRead> Iterator for Records<R> {
     type Item = Packet;
 

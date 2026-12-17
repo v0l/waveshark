@@ -165,11 +165,6 @@ impl CallsNode {
         }
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub fn subscriptions(&self) -> &[Subscription] {
-        &self.subs
-    }
-
     pub fn set_subscriptions(&mut self, subs: Vec<Subscription>) {
         self.subs = subs;
     }
@@ -205,12 +200,6 @@ impl CallsNode {
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn last_heard(&self) -> Option<&str> {
         self.last.as_deref()
-    }
-
-    /// Peak of the last block's mix.
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub fn peak(&self) -> f32 {
-        self.peak
     }
 
     /// What the subscriptions say about one transmission: the gain to mix it

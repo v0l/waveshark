@@ -2055,7 +2055,6 @@ impl App {
             center: self.center,
             rate: self.rate,
             decode_on,
-            cmds: &mut self.cmds,
             acts: Vec::new(),
         }
         .show(ui);

@@ -251,7 +251,7 @@ const SIGID_SHOWN: usize = 12;
 /// is something to wait for. Returns whether it was closed.
 pub(super) fn sigid_modal(ctx: &egui::Context, rec: &Reception) -> bool {
     let mut close = false;
-    let r = egui::containers::Modal::new(egui::Id::new("sigid"))
+    let r = egui::containers::Modal::new(egui::Id::unique("sigid"))
         .backdrop_color(Color32::from_black_alpha(150))
         .show(ctx, |ui| {
             ui.set_width(640.0);

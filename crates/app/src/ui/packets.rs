@@ -24,9 +24,6 @@ pub(super) struct Log<'a> {
     pub show_unknown: bool,
     /// Where the packet log is writing, when it is.
     pub log_dir: Option<std::path::PathBuf>,
-    /// Whether the receiver is running the operator's own graph, in which
-    /// case the decode switch is not the pane's to throw.
-    pub cmds: &'a mut Vec<Cmd>,
     pub acts: Vec<Action>,
 }
 

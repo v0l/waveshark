@@ -65,6 +65,7 @@ impl PictureSaveNode {
         &self.saved
     }
 
+    #[cfg(test)]
     pub fn failures(&self) -> u64 {
         self.failures
     }

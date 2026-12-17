@@ -213,7 +213,7 @@ impl Map<'_> {
         let x = (head.x + 12.0).min(room.right() - W - 8.0).max(room.left() + 4.0);
         let y = (head.y - 12.0).max(room.top() + 4.0);
         let mut connect = false;
-        egui::Area::new(egui::Id::new("tuner-card"))
+        egui::Area::new(egui::Id::unique("tuner-card"))
             .order(egui::Order::Foreground)
             .fixed_pos(Pos2::new(x, y))
             .show(ui.ctx(), |ui| {
@@ -438,7 +438,7 @@ impl Map<'_> {
                             Pos2::new(id_end + 4.0, rect.top()),
                             Vec2::splat(table::ROW_H),
                         );
-                        let id = egui::Id::new(("vesselfinder", &a.id));
+                        let id = egui::Id::unique(("vesselfinder", &a.id));
                         let tip = "Open on VesselFinder";
                         if crate::icons::icon_button_at(ui, at, id, crate::icons::Icon::Link, tip)
                             .clicked()

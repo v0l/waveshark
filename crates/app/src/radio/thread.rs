@@ -100,6 +100,19 @@ pub(super) struct RadioThread<'a, R: Fn()> {
     pub(super) hits: u64,
 }
 
+pub(super) struct Tuning {
+    pub center: Hz,
+    pub rate: Sps,
+    pub offset: f64,
+    pub fft: usize,
+}
+
+pub(super) struct Links {
+    pub cmd: Receiver<Cmd>,
+    pub frames: Sender<Frame>,
+    pub decodes: Sender<Vec<crate::row::Reception>>,
+}
+
 impl<'a, R: Fn()> RadioThread<'a, R> {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn open(
@@ -118,13 +131,8 @@ impl<'a, R: Fn()> RadioThread<'a, R> {
         Self::with_device(
             dev,
             Some(entry),
-            center,
-            rate,
-            offset,
-            fft,
-            cmd,
-            frames,
-            decodes,
+            Tuning { center, rate, offset, fft },
+            Links { cmd, frames, decodes },
             status,
             repaint,
         )
@@ -139,16 +147,13 @@ impl<'a, R: Fn()> RadioThread<'a, R> {
     pub(super) fn with_device(
         mut dev: Box<dyn common::Device>,
         entry: Option<crate::devices::Entry>,
-        center: Hz,
-        rate: Sps,
-        offset: f64,
-        fft: usize,
-        cmd: Receiver<Cmd>,
-        frames: Sender<Frame>,
-        decodes: Sender<Vec<crate::row::Reception>>,
+        tuning: Tuning,
+        links: Links,
         status: &'a Status,
         repaint: R,
     ) -> anyhow::Result<Self> {
+        let Tuning { center, rate, offset, fft } = tuning;
+        let Links { cmd, frames, decodes } = links;
         // What is on the cable is known before the radio is opened, and has
         // to be: with a converter the saved dial is in the Ku band, and a
         // tuner asked for that whole refuses, which used to stop the radio
