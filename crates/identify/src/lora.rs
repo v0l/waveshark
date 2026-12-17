@@ -85,7 +85,7 @@ fn read_at(bw: f64, iq: &[C32], rate_hz: f64, center_hz: f64) -> Reading {
     let mut rows = Vec::new();
     for b in iq.chunks(crate::BLOCK) {
         reader.feed(b);
-        while let Some(found) = reader.next() {
+        while let Some(found) = reader.packet() {
             let ldro = dsp::lora::ldro_default(found.packet.sf, bw);
             let Ok(frame) = decode::lora::decode(&found.packet.symbols, found.packet.sf, ldro)
             else {

@@ -48,7 +48,7 @@ pub fn ask<S: AsRef<str>>(
     let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
     let relays: Vec<String> = relays.iter().map(|r| r.as_ref().to_string()).collect();
     let keys = Arc::new(keys);
-    for url in relays.iter().cloned() {
+    for url in relays {
         let (tx, keys, asked, sub, filter) =
             (tx.clone(), keys.clone(), asked.clone(), sub.clone(), filter.clone());
         let _ = common::thread::Builder::new().name("webrtc-ask".into()).spawn(move || {
@@ -99,7 +99,7 @@ pub struct Answerer {
 impl Answerer {
     pub fn start<S: AsRef<str>>(keys: Keys, relays: &[S], answer: Answer) -> Answerer {
         let stop = Arc::new(AtomicBool::new(false));
-        let answered: Arc<Mutex<HashMap<[u8; 32], (Instant, Option<Event>)>>> = Arc::default();
+        let answered: Arc<Answered> = Arc::default();
         let keys = Arc::new(keys);
         for url in relays.iter().map(|r| r.as_ref().to_string()) {
             let (stop, answered, keys, answer) =

@@ -625,7 +625,9 @@ impl Pump {
             self.client.request(ADC, bytes)?;
             let [i, q] = self.format;
             let samples: Vec<C32> = raw
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .map(|w| C32::new(i.sample([w[0], w[1]]), q.sample([w[2], w[3]])))
                 .collect();
             let n = samples.len() as u64;

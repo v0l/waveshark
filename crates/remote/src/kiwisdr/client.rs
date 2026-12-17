@@ -176,7 +176,7 @@ fn read_snd(body: &[u8], out: &mut Vec<C32>) -> Result<u32> {
         )));
     }
     let data = body.get(SND_HEADER + GPS_HEADER..).unwrap_or(&[]);
-    out.extend(data.chunks_exact(4).map(|s| {
+    out.extend(data.as_chunks::<4>().0.iter().map(|s| {
         let i = i16::from_be_bytes([s[0], s[1]]) as f32 / 32768.0;
         let q = i16::from_be_bytes([s[2], s[3]]) as f32 / 32768.0;
         C32::new(i, q)

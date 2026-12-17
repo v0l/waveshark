@@ -958,7 +958,7 @@ mod tests {
         // quantising on a clock that counts in 83 ns. 51 of the 70 sit off the
         // sample grid, the rest being frames whose peak needed no moving.
         let between =
-            frames.iter().filter(|(ts, _)| (ts - clock::BEAST_REPORTS_AT) % 5 != 0).count();
+            frames.iter().filter(|(ts, _)| !(ts - clock::BEAST_REPORTS_AT).is_multiple_of(5)).count();
         assert_eq!(between, 54, "timestamps quantised to whole samples");
     }
 

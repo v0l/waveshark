@@ -172,7 +172,7 @@ fn write(iface: &usbio::Interface, request: u8, value: u16, index: u16, data: &[
 }
 
 pub(crate) fn words(bytes: &[u8]) -> Vec<u32> {
-    bytes.chunks_exact(4).map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]])).collect()
+    bytes.as_chunks::<4>().0.iter().map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]])).collect()
 }
 
 pub(crate) fn text(bytes: &[u8]) -> String {

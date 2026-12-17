@@ -396,7 +396,7 @@ struct Ctx {
 
 pub fn real_samples(bytes: &[u8], out: &mut Vec<f32>) {
     out.clear();
-    out.extend(bytes.chunks_exact(2).map(|w| {
+    out.extend(bytes.as_chunks::<2>().0.iter().map(|w| {
         let v = u16::from_le_bytes([w[0], w[1]]) & 0x0fff;
         (v as f32 - 2048.0) / 2048.0
     }));

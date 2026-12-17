@@ -231,7 +231,7 @@ impl AudioSink {
             // A mono device cannot carry the image; fold down rather than
             // playing only the left channel.
             self.deint_l.clear();
-            self.deint_l.extend(frames.chunks_exact(2).map(|f| 0.5 * (f[0] + f[1])));
+            self.deint_l.extend(frames.as_chunks::<2>().0.iter().map(|f| 0.5 * (f[0] + f[1])));
             let mono = std::mem::take(&mut self.deint_l);
             self.write_adaptive(&mono, in_rate);
             self.deint_l = mono;
@@ -250,7 +250,7 @@ impl AudioSink {
 
         self.deint_l.clear();
         self.deint_r.clear();
-        for f in frames.chunks_exact(2) {
+        for f in frames.as_chunks::<2>().0 {
             self.deint_l.push(f[0]);
             self.deint_r.push(f[1]);
         }

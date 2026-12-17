@@ -707,7 +707,7 @@ impl HackRfStream {
 fn decode(bytes: &[u8], out: &mut Vec<C32>) {
     out.clear();
     out.reserve(bytes.len() / 2);
-    for p in bytes.chunks_exact(2) {
+    for p in bytes.as_chunks::<2>().0 {
         out.push(C32::new(p[0] as i8 as f32 * (1.0 / 128.0), p[1] as i8 as f32 * (1.0 / 128.0)));
     }
 }

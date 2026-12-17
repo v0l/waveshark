@@ -768,7 +768,9 @@ impl Setting {
             gains_db: m
                 .get(tag::SETTING_GAINS_DDB)
                 .unwrap_or_default()
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 10.0)
                 .collect(),
         })

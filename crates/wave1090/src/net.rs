@@ -166,7 +166,7 @@ pub fn next_frame(buf: &[u8]) -> Option<(Option<Vec<u8>>, usize)> {
 
 fn unhex(s: &[u8]) -> Option<Vec<u8>> {
     let s: Vec<u8> = s.iter().copied().filter(|c| !c.is_ascii_whitespace()).collect();
-    (s.len() % 2 == 0 && s.iter().all(|c| c.is_ascii_hexdigit()))
+    (s.len().is_multiple_of(2) && s.iter().all(|c| c.is_ascii_hexdigit()))
         .then(|| {
             s.chunks(2)
                 .map(|p| u8::from_str_radix(std::str::from_utf8(p).ok()?, 16).ok())

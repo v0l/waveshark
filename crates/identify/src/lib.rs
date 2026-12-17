@@ -313,7 +313,7 @@ pub fn read_all(iq: &[C32], rate_hz: f64, center_hz: f64) -> Vec<Ident> {
             Ident::of(s, read, at)
         })
         .collect();
-    found.sort_by(|a, b| b.frames.cmp(&a.frames));
+    found.sort_by_key(|f| std::cmp::Reverse(f.frames));
     found
 }
 

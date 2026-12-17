@@ -54,7 +54,7 @@ impl Signal for Elrs {
         let mut heard: Vec<(u8, Vec<u8>)> = Vec::new();
         for b in iq.chunks(crate::BLOCK) {
             reader.feed(b);
-            while let Some(found) = reader.next() {
+            while let Some(found) = reader.packet() {
                 if let Some(bytes) = elrs::payload(&found.packet.symbols, found.packet.sf) {
                     heard.push((found.packet.sf, bytes));
                 }

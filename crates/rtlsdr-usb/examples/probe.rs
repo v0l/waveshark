@@ -37,7 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("433.65 MHz  gain 49.6: {} bytes, mean {:.3}, rms {:.3}", b1, m1, r1);
 
     // Retune while streaming: the control path has to survive this.
-    dev.set_frequency(1090_000_000)?;
+    dev.set_frequency(1_090_000_000)?;
     let (b2, m2, r2) = drain(1);
     println!("1090 MHz    gain 49.6: {} bytes, mean {:.3}, rms {:.3}", b2, m2, r2);
 

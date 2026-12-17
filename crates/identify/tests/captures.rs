@@ -300,7 +300,9 @@ fn a_pass_of_the_psat_digipeater_names_four_stations() {
     assert_eq!(got.identities, ["IU3MEY", "PSAT", "DL6AP-7", "2E0SUD"]);
 }
 
-fn nxdn_calls(name: &str) -> Option<(usize, Vec<(String, String, u16)>)> {
+type Calls = Vec<(String, String, u16)>;
+
+fn nxdn_calls(name: &str) -> Option<(usize, Calls)> {
     let buf = fixture(name)?;
     let rows = identify::nxdn::Nxdn.read(&buf.samples, buf.rate.as_f64(), buf.center.as_f64()).rows;
     let calls = rows

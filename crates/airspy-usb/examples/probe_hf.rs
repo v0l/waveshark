@@ -6,7 +6,7 @@ fn drain(reader: &mut airspy_usb::Reader, secs: f64) -> (f64, f64, f64) {
     let (mut n, mut ii, mut qq) = (0u64, 0f64, 0f64);
     while start.elapsed() < Duration::from_secs_f64(secs) {
         let Ok(bytes) = reader.read() else { break };
-        for w in bytes.chunks_exact(4) {
+        for w in bytes.as_chunks::<4>().0 {
             let q = i16::from_le_bytes([w[0], w[1]]) as f64;
             let i = i16::from_le_bytes([w[2], w[3]]) as f64;
             ii += i * i;

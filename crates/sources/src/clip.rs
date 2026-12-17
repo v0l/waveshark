@@ -79,7 +79,9 @@ impl Clipped {
 pub fn bursts(iq: &[common::C32], rate: f64, how: &Bursts) -> Vec<(usize, usize)> {
     const BLOCK: usize = 128;
     let power: Vec<f32> = iq
-        .chunks_exact(BLOCK)
+        .as_chunks::<BLOCK>()
+        .0
+        .iter()
         .map(|c| c.iter().map(|s| s.norm_sqr()).sum::<f32>() / BLOCK as f32)
         .collect();
     if power.is_empty() {

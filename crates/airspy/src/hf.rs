@@ -441,7 +441,9 @@ impl Convert {
 
     pub fn process(&mut self, bytes: &[u8]) -> Vec<C32> {
         let mut out: Vec<C32> = bytes
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|w| {
                 let im = i16::from_le_bytes([w[0], w[1]]) as f32;
                 let re = i16::from_le_bytes([w[2], w[3]]) as f32;

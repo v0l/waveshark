@@ -195,7 +195,7 @@ impl Frames {
         self.buf.extend_from_slice(bytes);
     }
 
-    pub fn next(&mut self) -> Option<(u8, Vec<u8>)> {
+    pub fn frame(&mut self) -> Option<(u8, Vec<u8>)> {
         loop {
             let start = self.buf.windows(2).position(|w| w == SOF)?;
             if start > 0 {
@@ -258,7 +258,7 @@ impl<T: Read> Read for Feed<T> {
                 return Ok(0);
             }
             self.frames.push(&self.raw[..n]);
-            while let Some((msg, value)) = self.frames.next() {
+            while let Some((msg, value)) = self.frames.frame() {
                 if msg == MSG_NMEA {
                     self.lines.extend(value);
                     self.lines.push_back(b'\n');
@@ -300,7 +300,7 @@ pub fn probe(path: &str, baud: u32, timeout: Duration) -> std::io::Result<Info> 
         }
         let n = port.read(&mut buf)?;
         frames.push(&buf[..n]);
-        while let Some((msg, value)) = frames.next() {
+        while let Some((msg, value)) = frames.frame() {
             if msg == MSG_INFO {
                 return Ok(Info::read(&value));
             }
@@ -382,7 +382,7 @@ pub fn discover() -> Vec<Found> {
             Err(_) => break,
         }
     }
-    found.sort_by(|a, b| a.transport.to_string().cmp(&b.transport.to_string()));
+    found.sort_by_key(|f| f.transport.to_string());
     found
 }
 
@@ -507,8 +507,8 @@ mod tests {
     fn a_frame_round_trips() {
         let mut f = Frames::new();
         f.push(&frame(MSG_NMEA, b"$GPGGA,,,*00"));
-        assert_eq!(f.next(), Some((MSG_NMEA, b"$GPGGA,,,*00".to_vec())));
-        assert_eq!(f.next(), None);
+        assert_eq!(f.frame(), Some((MSG_NMEA, b"$GPGGA,,,*00".to_vec())));
+        assert_eq!(f.frame(), None);
     }
 
     /// A host attaching mid-sentence sees the tail of a frame it never saw
@@ -519,8 +519,8 @@ mod tests {
         let mut f = Frames::new();
         f.push(&good[4..]); // half a frame, no magic
         f.push(&good);
-        assert_eq!(f.next(), Some((MSG_NMEA, b"$GPRMC,1".to_vec())));
-        assert_eq!(f.next(), None);
+        assert_eq!(f.frame(), Some((MSG_NMEA, b"$GPRMC,1".to_vec())));
+        assert_eq!(f.frame(), None);
 
         // A frame whose CRC is wrong is dropped and does not eat the next one.
         let mut bad = frame(MSG_NMEA, b"xy");
@@ -528,7 +528,7 @@ mod tests {
         let mut f = Frames::new();
         f.push(&bad);
         f.push(&frame(MSG_NMEA, b"ok"));
-        assert_eq!(f.next(), Some((MSG_NMEA, b"ok".to_vec())));
+        assert_eq!(f.frame(), Some((MSG_NMEA, b"ok".to_vec())));
     }
 
     /// A length longer than the protocol allows is a false start, and waiting
@@ -538,7 +538,7 @@ mod tests {
         let mut f = Frames::new();
         f.push(&[0xA5, 0x5A, 0x8B, 0xFF, 0xFF, 0x00, 0x00]);
         f.push(&frame(MSG_NMEA, b"z"));
-        assert_eq!(f.next(), Some((MSG_NMEA, b"z".to_vec())));
+        assert_eq!(f.frame(), Some((MSG_NMEA, b"z".to_vec())));
     }
 
     /// An `INFO` from a T-Beam v1.1, as `tools/modem.py info` prints it.
