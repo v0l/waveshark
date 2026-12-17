@@ -178,7 +178,7 @@ fn pictures_keep_coming_after_a_frame_of_the_multiplex_is_lost() {
     let _alone = alone();
     let Some(iq) = samples(TG4) else { return skip(TG4) };
     let read = through_the_stage(&iq, 20e6, 1_431_100_000.0);
-    let packets: Vec<&[u8]> = read.stream.as_chunks::<188>().0.iter().collect();
+    let packets: Vec<&[u8]> = read.stream.as_chunks::<188>().0.iter().map(|p| &p[..]).collect();
     let run = |lose: bool| {
         let mut media = decode::media::Media::new();
         let (mut out, mut before) = (Vec::new(), None);
