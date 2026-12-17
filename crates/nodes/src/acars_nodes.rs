@@ -165,7 +165,6 @@ impl Protocol for Acars {
     /// The data half of the VHF airband. Which channels are in use is
     /// regional, so the band is the claim and the scanner table names the
     /// carriers inside it.
-
     fn frame_claim(&self) -> FrameClaim {
         FrameClaim::Band { width_hz: 8_000_000 }
     }

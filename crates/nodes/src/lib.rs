@@ -216,12 +216,14 @@ pub fn spool_dir(settings: &Settings, fallback: fn() -> std::path::PathBuf) -> s
     }
 }
 
+type Build = fn(&Settings) -> Result<Box<dyn Node>>;
+
 /// Every node type compiled into this build.
 ///
 /// A description and a builder each, both belonging to the module that owns
 /// the node, so a default is spelled once where the node reads it rather than
 /// restated here and left to drift.
-const STAGES: &[(StageDesc, fn(&Settings) -> Result<Box<dyn Node>>)] = &[
+const STAGES: &[(StageDesc, Build)] = &[
     (tx_nodes::TX_CLOCK, tx_nodes::build_tx_clock),
     (tx_nodes::TX_MONITOR, tx_nodes::build_tx_monitor),
     (tx_nodes::TONE, tx_nodes::build_tone),

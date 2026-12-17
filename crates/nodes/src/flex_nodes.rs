@@ -205,7 +205,6 @@ impl Protocol for Flex {
 
     /// A Dutch national FLEX channel: the one most likely to be carrying
     /// traffic anywhere a European operator points the receiver.
-
     fn stage_label(&self, hz: f64) -> String {
         format!("{:.4} FLEX", hz / 1e6)
     }

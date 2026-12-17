@@ -205,7 +205,6 @@ impl Protocol for Wefax {
     /// Wherever a schedule puts one: the marine and meteorological
     /// broadcasts are scattered from 2 to 20 MHz and each service has its
     /// own list, so this is a frequency an operator sets.
-
     fn stage_label(&self, hz: f64) -> String {
         format!("{:.3} FAX", hz / 1e6)
     }

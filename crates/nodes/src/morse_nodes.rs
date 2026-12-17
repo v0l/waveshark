@@ -206,7 +206,6 @@ impl Protocol for Morse {
     /// Not `cw`, which is already the audio mode that puts a beat note on
     /// the speaker: an operator asking for that wants to listen, and one
     /// asking for this wants it read.
-
     /// The front end writes its tag and the dot length in front of the text
     /// it read, which is the only thing that separates a line of Morse from
     /// any other decoder's ASCII on the bus.

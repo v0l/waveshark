@@ -309,7 +309,6 @@ impl Protocol for Pocsag {
 
     /// The amateur DAPNET channel: amateur rather than commercial because
     /// it is the one paging frequency that is the same across Europe.
-
     fn stage_label(&self, hz: f64) -> String {
         format!("{:.4} pager", hz / 1e6)
     }

@@ -226,7 +226,6 @@ impl Protocol for Ft8 {
     /// The dials stations are told to use. A station is not found anywhere
     /// else, because the whole mode depends on everybody being in the same
     /// 3 kHz.
-
     fn stickiness(&self) -> Stickiness {
         Stickiness::SESSION
     }

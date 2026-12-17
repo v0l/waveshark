@@ -39,7 +39,7 @@ fn main() {
             break;
         }
         let mut buf: Vec<common::C32> = raw
-            .chunks_exact(4)
+            .as_chunks::<4>().0.iter()
             .map(|b| {
                 let re = i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0;
                 let im = i16::from_le_bytes([b[2], b[3]]) as f32 / 32768.0;
@@ -88,7 +88,7 @@ fn main() {
                 (Some((_, peak)), true) => *peak = peak.max(over),
                 (slot @ Some(_), false) => {
                     let (start, peak) = slot.take().unwrap();
-                    let hz = if k < FFT / 2 { k } else { k } as f64;
+                    let hz = k as f64;
                     let off = if k < FFT / 2 { hz * bin_hz } else { (hz - FFT as f64) * bin_hz };
                     bursts.push(((center + off) / 1e6, t - start, peak));
                 }
@@ -115,12 +115,12 @@ fn main() {
             (center - rate / 2.0) / 1e6,
             (center + rate / 2.0) / 1e6
         );
-        for t in from..(from + 120).min(rows.len()) {
+        for (t, row) in rows.iter().enumerate().skip(from).take(120) {
             let line: String = (0..FFT)
                 .map(|i| {
                     // Rotate so the row reads low frequency to high.
                     let k = (i + FFT / 2) % FFT;
-                    let over = rows[t][k] - floor[k];
+                    let over = row[k] - floor[k];
                     match over {
                         o if o > 20.0 => '#',
                         o if o > 12.0 => '+',

@@ -112,7 +112,7 @@ fn main() {
     stream.extend_from_slice(&tail.bytes);
 
     let mut mux = decode::mpegts::Mux::new();
-    for packet in stream.chunks_exact(188) {
+    for packet in stream.as_chunks::<188>().0.iter() {
         mux.push(packet);
     }
     println!("read back: {:?}", node.heard_params().map(|p| p.label()));
@@ -121,7 +121,7 @@ fn main() {
         println!("  last picture {}x{}, {} bytes", f.width, f.height, f.samples.len());
         // The last picture off the air, where it can be looked at.
         let mut ppm = format!("P6\n{} {}\n255\n", f.width, f.height).into_bytes();
-        ppm.extend(f.samples.chunks_exact(4).flat_map(|p| p[..3].to_vec()));
+        ppm.extend(f.samples.as_chunks::<4>().0.iter().flat_map(|p| p[..3].to_vec()));
         if let Some(out) = std::env::args().nth(3) {
             let _ = std::fs::write(&out, &ppm);
             println!("  written to {out}");

@@ -978,7 +978,7 @@ mod tests {
         for p in all() {
             let desc = reg.desc(p.id()).unwrap_or_else(|| panic!("{} has no stage", p.id()));
             let produces =
-                matches!(p.outputs().first(), Some(PortKind::Packets | PortKind::Packets));
+                matches!(p.outputs().first(), Some(PortKind::Packets));
             assert_eq!(desc.feeds_bus, produces, "{}", p.id());
         }
     }
@@ -1014,7 +1014,6 @@ mod tests {
     /// the other.
     #[test]
     fn every_protocol_is_described_once_below_the_graph() {
-        use identify::Signal;
         let mut theirs: Vec<&str> = identify::all().iter().map(|s| s.id()).collect();
         let mut ours: Vec<&str> = compiled().iter().map(|p| p.id()).collect();
         theirs.sort();

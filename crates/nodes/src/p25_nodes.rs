@@ -303,7 +303,6 @@ impl Protocol for P25 {
 
     /// A 12.5 kHz channel anywhere: P25 is on VHF, UHF, 700 and 800 MHz, and
     /// what makes one a P25 channel is what is keyed on it.
-
     fn frame_claim(&self) -> FrameClaim {
         FrameClaim::Tagged
     }

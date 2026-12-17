@@ -302,7 +302,7 @@ impl BeaconDbNode {
             return;
         }
         self.seq += 1;
-        let items: Vec<String> = self.pending.drain(..).collect();
+        let items: Vec<String> = std::mem::take(&mut self.pending);
         let name = format!("waveshark-{}-{:04}-{}.json", now_s(), self.seq, items.len());
         let body = survey::beacondb::body(&items);
         // Written whole and then moved into place, so the sender never reads

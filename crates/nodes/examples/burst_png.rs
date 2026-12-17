@@ -11,7 +11,7 @@ fn main() {
     let centre: f64 = a[3].parse().unwrap();
     let bytes = std::fs::read(&a[1]).unwrap();
     let iq: Vec<C32> = bytes
-        .chunks_exact(2)
+        .as_chunks::<2>().0.iter()
         .map(|c| C32::new((c[0] as f32 - 127.5) / 127.5, (c[1] as f32 - 127.5) / 127.5))
         .collect();
     let mut g = build_chain(

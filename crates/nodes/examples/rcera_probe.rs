@@ -559,7 +559,7 @@ fn manchester(bits: &[u8]) -> Manchester {
     const MAX_VIOLATIONS: f64 = 0.02;
     let mut best = Manchester { phase: 0, start: 0, violations: 1.0, data: Vec::new() };
     for phase in 0..2 {
-        let pairs: Vec<&[u8]> = bits[phase..].chunks_exact(2).collect();
+        let pairs: Vec<&[u8]> = bits[phase..].as_chunks::<2>().0.iter().map(|p| &p[..]).collect();
         // Prefix sums of violations, so any window's rate is two lookups.
         let mut bad = vec![0usize; pairs.len() + 1];
         for (i, p) in pairs.iter().enumerate() {
@@ -592,7 +592,7 @@ fn decoded_stability(aligned: &[&[u8]], m: &Manchester) {
     let frames: Vec<Vec<u8>> = aligned
         .iter()
         .filter(|f| f.len() >= end)
-        .map(|f| f[m.start..end].chunks_exact(2).map(|p| p[0]).collect())
+        .map(|f| f[m.start..end].as_chunks::<2>().0.iter().map(|p| p[0]).collect())
         .collect();
     if frames.len() < 4 {
         return;
@@ -630,7 +630,7 @@ fn median(xs: impl Iterator<Item = f64>) -> f64 {
 }
 
 fn hex(bits: &[u8], bytes: usize) -> String {
-    bits.chunks_exact(8)
+    bits.as_chunks::<8>().0.iter()
         .take(bytes)
         .map(|c| format!("{:02x}", c.iter().fold(0u8, |a, &b| (a << 1) | b)))
         .collect::<Vec<_>>()

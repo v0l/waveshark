@@ -205,7 +205,6 @@ impl Protocol for DrmProtocol {
 
     /// Long, medium and shortwave, which is where DRM is allocated. The
     /// 26 MHz band at the top of it carries the local transmissions.
-
     fn stage_label(&self, hz: f64) -> String {
         format!("{:.0} DRM", hz / 1e3)
     }

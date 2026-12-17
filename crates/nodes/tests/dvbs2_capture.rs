@@ -13,7 +13,7 @@ fn samples(name: &str) -> Option<Vec<C32>> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata").join(name);
     let raw = std::fs::read(path).ok()?;
     Some(
-        raw.chunks_exact(2)
+        raw.as_chunks::<2>().0.iter()
             .map(|c| C32::new(c[0] as i8 as f32 / 127.0, c[1] as i8 as f32 / 127.0))
             .collect(),
     )
@@ -178,7 +178,7 @@ fn pictures_keep_coming_after_a_frame_of_the_multiplex_is_lost() {
     let _alone = alone();
     let Some(iq) = samples(TG4) else { return skip(TG4) };
     let read = through_the_stage(&iq, 20e6, 1_431_100_000.0);
-    let packets: Vec<&[u8]> = read.stream.chunks_exact(188).collect();
+    let packets: Vec<&[u8]> = read.stream.as_chunks::<188>().0.iter().collect();
     let run = |lose: bool| {
         let mut media = decode::media::Media::new();
         let (mut out, mut before) = (Vec::new(), None);

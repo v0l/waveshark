@@ -214,9 +214,7 @@ impl Protocol for DroneId {
     /// not change on the ground. One row per serial per sequence number, so a
     /// stationary drone is one row and a moving one is a row a burst.
     fn dedupe_key(&self, p: &common::packet::Packet) -> Option<Vec<u8>> {
-        let Some(fr) = p.frame.as_ref() else {
-            return None;
-        };
+        let fr = p.frame.as_ref()?;
         let f = decode::droneid::parse(fr.bytes.get(4..)?)?;
         let mut key = b"dji".to_vec();
         key.extend(f.serial.as_bytes());

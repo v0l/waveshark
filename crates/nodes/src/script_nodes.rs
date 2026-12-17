@@ -251,7 +251,7 @@ impl ScriptedProtocol {
     }
 
     /// What a frame off the bus says, under this description
-    fn from_bytes(&self, bytes: &[u8]) -> Option<common::packet::Proto> {
+    fn read_bytes(&self, bytes: &[u8]) -> Option<common::packet::Proto> {
         let frame = BitBuffer::from_bytes(bytes).slice(0, self.proto.desc().frame.bits);
         let r = self.proto.read(&frame).ok()?;
         Some(decode::facts::proto_of(&r))
@@ -299,7 +299,7 @@ impl Protocol for ScriptedProtocol {
         }
         // reading the bytes again is the claim: a frame of another
         // protocol in the same band fails the checks and is handed on
-        self.from_bytes(bytes).map(|d| vec![d])
+        self.read_bytes(bytes).map(|d| vec![d])
     }
     fn marks(&self, hz: f64) -> Vec<Mark> {
         vec![Mark { hz, width_hz: self.widths[0], label: self.proto.name().to_uppercase() }]
@@ -415,7 +415,7 @@ vectors:
         assert!(frames[0].carrier.rssi_dbfs.is_finite() && frames[0].carrier.snr_db.is_finite());
 
         let p = ScriptedProtocol::new(Scripted::new(script::Desc::parse(TEST_LINK).unwrap()));
-        let row = p.from_bytes(frames[0].bytes()).expect("the frame reads back");
+        let row = p.read_bytes(frames[0].bytes()).expect("the frame reads back");
         // A description earns a reading by spelling its field the way the
         // family spells it, which is what the table in `decode::facts` reads.
         assert!(row.facts.contains(&common::packet::Fact::sensed(
@@ -883,7 +883,7 @@ mod tx_tests {
         assert!(frames[0].carrier.rssi_dbfs.is_finite() && frames[0].carrier.snr_db.is_finite());
 
         let p = ScriptedProtocol::new(Scripted::new(Desc::parse(TEST_LINK).unwrap()));
-        let row = p.from_bytes(frames[0].bytes()).expect("the frame reads back");
+        let row = p.read_bytes(frames[0].bytes()).expect("the frame reads back");
         // A description earns a reading by spelling its field the way the
         // family spells it, which is what the table in `decode::facts` reads.
         assert!(row.facts.contains(&common::packet::Fact::sensed(

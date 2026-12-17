@@ -134,7 +134,6 @@ impl Protocol for Dfm {
     /// The meteorological aids allocation, as for the RS41: 2500 baud FSK in
     /// a 12.5 kHz channel is a common enough shape, and outside this band
     /// none of it is a sonde.
-
     fn frame_claim(&self) -> FrameClaim {
         FrameClaim::Band { width_hz: (BAND.1 - BAND.0) as u64 }
     }

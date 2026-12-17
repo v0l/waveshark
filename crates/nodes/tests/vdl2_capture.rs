@@ -30,7 +30,7 @@ fn frames() -> Option<Vec<common::packet::Packet>> {
     // A 44-byte canonical WAV header, then the samples. The header's own rate
     // is wrong (it says 44100), which is why the manifest carries the real one.
     let iq: Vec<C32> = bytes[44..]
-        .chunks_exact(4)
+        .as_chunks::<4>().0.iter()
         .map(|c| {
             C32::new(
                 i16::from_le_bytes([c[0], c[1]]) as f32 / 32768.0,

@@ -163,7 +163,6 @@ impl Protocol for Vdl2 {
 
     /// The VHF datalink sub-band, which is the same everywhere: 136.65 is a
     /// guard channel and the datalink channels run up from it.
-
     fn frame_claim(&self) -> FrameClaim {
         FrameClaim::Band { width_hz: 400_000 }
     }

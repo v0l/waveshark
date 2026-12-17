@@ -154,7 +154,6 @@ impl Protocol for Epirb {
     /// The whole allocation rather than one channel: beacons are assigned
     /// channels 3 kHz apart across it, and nothing else may transmit there,
     /// so anything found in the band is worth pointing this at.
-
     fn frame_claim(&self) -> FrameClaim {
         FrameClaim::Band { width_hz: (BAND.1 - BAND.0) as u64 }
     }

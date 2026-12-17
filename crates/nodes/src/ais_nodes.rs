@@ -158,7 +158,6 @@ impl Protocol for Ais {
     /// megasamples. Where a span were wide enough, a bank channel arrives at
     /// 2 MS/s against the 600 kHz asked for below, so the front end would
     /// pay three times over per sample for the privilege.
-
     fn stage_label(&self, _hz: f64) -> String {
         "162 AIS".into()
     }

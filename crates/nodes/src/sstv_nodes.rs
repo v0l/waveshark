@@ -467,7 +467,6 @@ impl Protocol for Sstv {
     }
     /// Wherever a picture is sent: the two metre calling frequency is the one
     /// with a channel, and the shortwave ones are worked by hand.
-
     fn stage_label(&self, hz: f64) -> String {
         format!("{:.3} SSTV", hz / 1e6)
     }

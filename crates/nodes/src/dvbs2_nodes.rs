@@ -232,7 +232,7 @@ impl Offloaded {
 
     fn push(&mut self, iq: &[C32]) {
         let Some(tx) = &self.iq else { return };
-        if crate::wait::send_within(&tx, iq.to_vec(), WAIT).is_err() {
+        if crate::wait::send_within(tx, iq.to_vec(), WAIT).is_err() {
             self.dropped += 1;
         }
     }
@@ -722,7 +722,7 @@ mod tests {
         let mut node = Dvbs2Node::new(1_433_100_000.0, None);
         let (stream, events) = run(&mut node, &iq, 1_431_100_000.0);
         assert_eq!(stream.len() % 188, 0);
-        let got: Vec<&[u8]> = stream.chunks_exact(188).collect();
+        let got: Vec<&[u8]> = stream.as_chunks::<188>().0.iter().map(|p| &p[..]).collect();
         let first = sent.iter().position(|p| p[..] == *got[0]).expect("the first packet was sent");
         assert!(
             got.iter().zip(&sent[first..]).all(|(g, s)| *g == &s[..]),
@@ -752,7 +752,7 @@ mod tests {
         iq.iter_mut().for_each(|x| *x += offset);
         let mut node = Dvbs2Node::new(1_433_100_000.0, None);
         let (stream, _) = run(&mut node, &iq, 1_431_100_000.0);
-        let got: Vec<&[u8]> = stream.chunks_exact(188).collect();
+        let got: Vec<&[u8]> = stream.as_chunks::<188>().0.iter().map(|p| &p[..]).collect();
         let first = sent.iter().position(|p| p[..] == *got[0]).expect("the first packet was sent");
         let stats = node.stats();
         assert_eq!(stats.ldpc_failed + stats.bch_failed, 0, "{stats:?}");

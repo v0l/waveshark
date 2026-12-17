@@ -363,7 +363,6 @@ impl Protocol for Lrpt {
         &[PortKind::Video]
     }
     /// The two channels the satellites are on and nowhere else.
-
     fn stage_label(&self, hz: f64) -> String {
         match SATELLITES.iter().find(|(_, c)| (c - hz).abs() < CHANNEL_WIDTH_HZ / 2.0) {
             Some((name, _)) => format!("{name} LRPT"),

@@ -211,7 +211,6 @@ impl Protocol for Apt {
     }
     /// The three channels the birds are on and nowhere else: APT is a
     /// downlink with three transmitters in the sky.
-
     fn stage_label(&self, hz: f64) -> String {
         match SATELLITES.iter().find(|(_, c)| (c - hz).abs() < CHANNEL_WIDTH_HZ / 2.0) {
             Some((name, _)) => format!("{name} APT"),

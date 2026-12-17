@@ -128,7 +128,7 @@ impl Offloaded {
         block.clear();
         block.extend_from_slice(iq);
         let Some(tx) = &self.iq else { return };
-        if crate::wait::send_within(&tx, block, WAIT).is_err() {
+        if crate::wait::send_within(tx, block, WAIT).is_err() {
             self.dropped += 1;
         }
     }
@@ -897,7 +897,7 @@ impl Modulating {
                 let mut baseband = Vec::new();
                 while let Ok(bytes) = work.recv() {
                     baseband.clear();
-                    for packet in bytes.chunks_exact(mpegts::PACKET) {
+                    for packet in bytes.as_chunks::<{ mpegts::PACKET }>().0 {
                         tx.push(packet, &mut baseband);
                     }
                     if baseband.is_empty() {
@@ -919,7 +919,7 @@ impl Modulating {
     /// afford to.
     fn push(&mut self, bytes: Vec<u8>) {
         let Some(tx) = &self.packets else { return };
-        if crate::wait::send_within(&tx, bytes, WAIT).is_err() {
+        if crate::wait::send_within(tx, bytes, WAIT).is_err() {
             self.dropped += 1;
         }
     }
@@ -1523,9 +1523,9 @@ mod node_tests {
             .find(|n| stream[..mpegts::PACKET] == packet(*n))
             .expect("the first packet back is one of the file's");
         let mut wrong = 0;
-        for (i, got) in stream.chunks_exact(mpegts::PACKET).enumerate() {
+        for (i, got) in stream.as_chunks::<{ mpegts::PACKET }>().0.iter().enumerate() {
             let want = packet(((first as usize + i) % 240) as u16);
-            wrong += (got != want) as usize;
+            wrong += (*got != want) as usize;
         }
         assert_eq!(wrong, 0, "{wrong} of {packets} packets are not the ones in the file");
         let _ = std::fs::remove_file(&path);

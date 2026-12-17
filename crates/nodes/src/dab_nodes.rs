@@ -49,6 +49,7 @@ struct Listener {
     #[cfg(feature = "ffmpeg")]
     codec: Option<decode::sound::Sound>,
     heard: Heard,
+    pcm: Vec<f32>,
 }
 
 impl Listener {
@@ -63,11 +64,11 @@ impl Listener {
             #[cfg(feature = "ffmpeg")]
             codec: None,
             heard: Heard::default(),
+            pcm: Vec::new(),
         }
     }
 
-    #[cfg_attr(not(feature = "ffmpeg"), allow(unused_variables))]
-    fn hear(&mut self, frame: &[u8], pcm: &mut Vec<f32>) {
+    fn hear(&mut self, frame: &[u8]) {
         self.heard.frames += 1;
         match &mut self.framing {
             Framing::Plus(reader) => {
@@ -83,7 +84,7 @@ impl Listener {
                 #[cfg(feature = "ffmpeg")]
                 if let Some(codec) = &mut self.codec {
                     for unit in &sf.units {
-                        codec.push(unit, pcm);
+                        codec.push(unit, &mut self.pcm);
                     }
                 }
             }
@@ -94,7 +95,7 @@ impl Listener {
                         self.codec = decode::sound::Sound::mp2().ok();
                     }
                     if let Some(codec) = &mut self.codec {
-                        codec.push(frame, pcm);
+                        codec.push(frame, &mut self.pcm);
                     }
                 }
             }
@@ -124,7 +125,6 @@ pub struct DabNode {
     station: Option<u32>,
     listener: Listener,
     frames: Vec<Vec<u8>>,
-    pcm: Vec<f32>,
     playout: Playout,
     listing: Option<std::sync::Arc<pipeline::Programmes>>,
     #[cfg(test)]
@@ -175,7 +175,6 @@ impl DabNode {
             station: None,
             listener: Listener::new(None),
             frames: Vec::new(),
-            pcm: Vec::new(),
             playout: Playout::default(),
             listing: None,
             #[cfg(test)]
@@ -408,12 +407,12 @@ impl pipeline::node::Node for DabNode {
             self.rx.take_heard(&mut self.frames);
             #[cfg(test)]
             self.kept.extend(self.frames.iter().cloned());
-            self.pcm.clear();
+            self.listener.pcm.clear();
             for frame in &self.frames {
-                self.listener.hear(frame, &mut self.pcm);
+                self.listener.hear(frame);
             }
-            self.listener.heard.samples += self.pcm.len() as u64;
-            self.playout.arrive(None, &self.pcm);
+            self.listener.heard.samples += self.listener.pcm.len() as u64;
+            self.playout.arrive(None, &self.listener.pcm);
         }
         outputs[1].real_mut().extend(self.playout.sound_for(c.block_seconds));
         self.publish(c);
@@ -543,7 +542,6 @@ impl Protocol for DabProtocol {
 
     /// Band III, which is where every European ensemble is. The L band was
     /// allocated to it too and nothing is left transmitting there.
-
     fn stage_label(&self, hz: f64) -> String {
         format!("{:.3} DAB", hz / 1e6)
     }

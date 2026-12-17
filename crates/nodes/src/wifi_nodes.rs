@@ -309,9 +309,7 @@ impl Protocol for Wifi {
     /// network per channel is what a person wants to see; a beacon whose
     /// SSID or security changed is a different key and reports again.
     fn dedupe_key(&self, p: &common::packet::Packet) -> Option<Vec<u8>> {
-        let Some(fr) = p.frame.as_ref() else {
-            return None;
-        };
+        let fr = p.frame.as_ref()?;
         let f = mac::parse(&mac::Received::parse(&fr.bytes)?.mpdu)?;
         if !matches!(f.kind, mac::Kind::Management(8)) {
             return None;

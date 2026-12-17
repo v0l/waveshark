@@ -1616,9 +1616,9 @@ mod squelch_tests {
                 let t = i as f64 / RATE;
                 let pitch = 190.0 + 40.0 * (std::f64::consts::TAU * 2.0 * t).sin();
                 let mut v = 0.0;
-                for h in 1..=10 {
-                    phase[h] += std::f64::consts::TAU * pitch * h as f64 / RATE;
-                    v += phase[h].sin() / h as f64;
+                for (h, ph) in phase.iter_mut().enumerate().skip(1) {
+                    *ph += std::f64::consts::TAU * pitch * h as f64 / RATE;
+                    v += ph.sin() / h as f64;
                 }
                 (v * 0.2) as f32
             })

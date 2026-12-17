@@ -207,7 +207,7 @@ impl pipeline::node::Node for VideoNode {
         out.rate = 0.0;
         let mut voice = out.with_kind(PortKind::Voice);
         // The subcarrier's own rate after two decimations, not the graph's.
-        voice.rate = self.sound.as_ref().map_or(crate::m17_nodes::VOICE_HZ, |s| s.rate());
+        voice.rate = self.sound.as_ref().map_or(crate::m17_nodes::VOICE_HZ, |s| s.out_rate());
         voice.channels = 1;
         Ok(vec![out, voice])
     }
@@ -321,7 +321,7 @@ impl pipeline::node::Node for VideoNode {
                     code: None,
                     network: None,
                     over: None,
-                    rate: sound.rate(),
+                    rate: sound.out_rate(),
                     channels: 1,
                     pcm: std::mem::take(&mut self.pcm),
                 });

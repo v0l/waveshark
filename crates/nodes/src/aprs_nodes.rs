@@ -181,7 +181,6 @@ impl Protocol for Aprs {
 
     /// Where APRS is across Europe. North America is 144.390 and Japan
     /// 144.640.
-
     fn stage_label(&self, hz: f64) -> String {
         format!("{:.3} APRS", hz / 1e6)
     }

@@ -165,7 +165,7 @@ impl ChannelMapNode {
 
     pub fn status(&self) -> ChannelStatus {
         let mut stations = self.stations.clone();
-        stations.sort_by(|a, b| b.last_us.cmp(&a.last_us));
+        stations.sort_by_key(|s| std::cmp::Reverse(s.last_us));
         ChannelStatus { stations, loads: self.loads() }
     }
 

@@ -301,7 +301,6 @@ impl Protocol for Aero {
     /// The L-band downlinks to mobiles. The aeronautical channels sit in the
     /// top of the band, but which ones are keyed depends on the beam, so the
     /// band is the claim.
-
     fn stage_label(&self, hz: f64) -> String {
         format!("{:.4} AERO", hz / 1e6)
     }

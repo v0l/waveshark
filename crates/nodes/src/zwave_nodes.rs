@@ -182,7 +182,6 @@ impl Protocol for ZWave {
     }
 
     /// The European channel, which is where most of the world's Z-Wave is.
-
     fn frame_claim(&self) -> FrameClaim {
         FrameClaim::Band { width_hz: CHANNEL_WIDTH_HZ as u64 }
     }

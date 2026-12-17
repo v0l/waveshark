@@ -174,7 +174,7 @@ impl Simple for LoraNode {
     fn process(&mut self, i: &Payload, o: &mut Payload, c: &mut NodeCtx<'_>) -> Result<()> {
         let Some(iq) = i.as_iq() else { return Ok(()) };
         self.reader.feed(iq);
-        while let Some(Found { packet, samples, rssi_dbfs, snr_db }) = self.reader.next() {
+        while let Some(Found { packet, samples, rssi_dbfs, snr_db }) = self.reader.packet() {
             let bw = self.bandwidth();
             let ldro = dsp::lora::ldro_default(packet.sf, bw);
             match lora::decode(&packet.symbols, packet.sf, ldro) {
@@ -303,7 +303,6 @@ impl Protocol for Lora {
 
     /// The Meshtastic EU_868 slot, which is where a LoRa packet heard in
     /// Europe most often is.
-
     fn outputs(&self) -> &'static [PortKind] {
         &[PortKind::Packets]
     }

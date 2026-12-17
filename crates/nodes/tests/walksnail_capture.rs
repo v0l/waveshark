@@ -16,7 +16,7 @@ fn samples(name: &str) -> Option<Vec<C32>> {
     let bytes = std::fs::read(&p).ok()?;
     Some(
         bytes
-            .chunks_exact(2)
+            .as_chunks::<2>().0.iter()
             .map(|c| C32::new(c[0] as i8 as f32 / 128.0, c[1] as i8 as f32 / 128.0))
             .collect(),
     )

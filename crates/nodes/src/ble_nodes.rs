@@ -490,10 +490,8 @@ impl Protocol for Ble {
     /// half the rate it needs, and a pair of them summed is one channel's
     /// worth of flat response, not two. Widening the bank to suit would
     /// widen it for every source cut from it.
-
     /// Advertising channel 38, which sits in the gap between the Wi-Fi
     /// channels and is the one of the three least often buried.
-
     fn stage_label(&self, hz: f64) -> String {
         format!("{:.0} BLE", hz / 1e6)
     }

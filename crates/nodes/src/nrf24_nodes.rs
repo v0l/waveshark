@@ -207,7 +207,6 @@ impl Protocol for Nrf24 {
 
     /// The middle of the band, which is where a remote's hop set is centred
     /// even though no particular packet is sent there.
-
     /// A remote hops on every packet, so the channel one was heard on says
     /// nothing about where the next one will be.
     fn stickiness(&self) -> Stickiness {

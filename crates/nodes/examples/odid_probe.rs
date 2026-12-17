@@ -18,7 +18,7 @@ fn main() {
     let signed = !path.ends_with(".cu8");
     let bytes = std::fs::read(path).unwrap();
     let iq: Vec<C32> = bytes
-        .chunks_exact(2)
+        .as_chunks::<2>().0.iter()
         .map(|c| {
             if signed {
                 C32::new(c[0] as i8 as f32 / 128.0, c[1] as i8 as f32 / 128.0)

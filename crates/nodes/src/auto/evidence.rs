@@ -60,7 +60,7 @@ impl Evidence {
 
     /// Where in the span the source began, so the row can be lined up with a
     /// waterfall the way a routed burst's is.
-    pub(super) fn from_sample(mut self, span_sample: u64) -> Self {
+    pub(super) fn starting_at(mut self, span_sample: u64) -> Self {
         self.start_sample = span_sample;
         self
     }
@@ -129,7 +129,7 @@ mod tests {
     #[test]
     fn a_source_that_closes_leaves_one_row() {
         let rate = 1e6;
-        let mut e = Evidence::new(433_000_000, 5e6, 21.0, rate).from_sample(4_096);
+        let mut e = Evidence::new(433_000_000, 5e6, 21.0, rate).starting_at(4_096);
         let block = vec![C32::new(0.5, 0.0); 100_000];
         e.push(&block);
         assert!(e.row(0, false, &ring(rate, 1)).is_none(), "0.1 s is not a report");

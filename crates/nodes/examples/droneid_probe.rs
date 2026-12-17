@@ -32,10 +32,11 @@ fn main() {
             rows += 1;
             let d = decode::droneid::read(f.bytes()).expect("a row");
             println!(
-                "{rows:>3}  {:>6.1} dBFS  {:>5.1} dB  {}",
+                "{rows:>3}  {:>6.1} dBFS  {:>5.1} dB  {} {}",
                 f.carrier.rssi_dbfs,
                 f.carrier.snr_db,
-                format!("{} {}", d.id, d.kind)
+                d.id,
+                d.kind
             );
         }
     }

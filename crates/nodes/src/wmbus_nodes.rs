@@ -123,7 +123,6 @@ impl Protocol for Wmbus {
     /// things have: placed by width alone the decoder was built on every
     /// 200 kHz GSM carrier and every splattering 433 MHz sensor, and ran on
     /// all of them for nothing.
-
     /// The wider of the two meter bands, the 868.95 MHz uplink.
     fn frame_claim(&self) -> FrameClaim {
         FrameClaim::Band { width_hz: 500_000 }
@@ -140,7 +139,6 @@ impl Protocol for Wmbus {
         METER_HZ.contains(&source_width_hz)
     }
     /// Mode T and C meters, at 868.95 MHz.
-
     fn chain(&self, _at: Placed) -> Vec<NodeSpec> {
         vec![NodeSpec::new("wmbus")]
     }

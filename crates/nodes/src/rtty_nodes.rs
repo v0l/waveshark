@@ -369,7 +369,6 @@ impl Protocol for Rtty {
 
     /// Amateur HF, the utility and weather circuits, and a few VHF links:
     /// a teleprinter is wherever somebody put one.
-
     /// A run of five-bit codes is a shape no other decoder on the bus
     /// produces, but nothing in RTTY checks, so the claim is HF-wide and
     /// late rather than specific.

@@ -1127,9 +1127,7 @@ impl Protocol for Tetra {
         vec![NodeSpec::new(DESC.name).f(CHANNEL_HZ, at.center_hz)]
     }
     fn dedupe_key(&self, p: &common::packet::Packet) -> Option<Vec<u8>> {
-        let Some(f) = p.frame.as_ref() else {
-            return None;
-        };
+        let f = p.frame.as_ref()?;
         decode::tetra::Event::identity_key(&f.bytes)
     }
 }

@@ -303,7 +303,7 @@ impl AutoNode {
                 ring: Ring::new(spec),
                 evidence: Some(
                     Evidence::new(b.center_hz, b.signal_hz, b.snr_db, b.rate)
-                        .from_sample(b.start_sample),
+                        .starting_at(b.start_sample),
                 ),
                 end_sample: b.start_sample,
             });
@@ -431,7 +431,7 @@ pub(super) fn found(
         members.push(classifier(b, spec, reg)?);
     } else {
         evidence = Some(
-            Evidence::new(b.center_hz, b.signal_hz, b.snr_db, b.rate).from_sample(b.start_sample),
+            Evidence::new(b.center_hz, b.signal_hz, b.snr_db, b.rate).starting_at(b.start_sample),
         );
     }
     let hz = b.center_hz as f64;

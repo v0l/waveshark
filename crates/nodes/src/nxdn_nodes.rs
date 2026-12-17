@@ -370,7 +370,6 @@ impl Protocol for Nxdn {
 
     /// A business radio channel on the land mobile allocations: NXDN is on
     /// VHF and UHF, and what makes one an NXDN channel is what is keyed on it.
-
     fn frame_claim(&self) -> FrameClaim {
         FrameClaim::Tagged
     }

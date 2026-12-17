@@ -646,7 +646,7 @@ mod tests {
             let mut ctx = NodeCtx::new(0, &ins, &[], &mut ev, &mut tg);
             rx.process(&[&iq], std::slice::from_mut(&mut audio), &mut ctx).unwrap();
             if let Payload::Real(a) = audio {
-                heard.extend(a.chunks_exact(2).map(|f| f[0]));
+                heard.extend(a.as_chunks::<2>().0.iter().map(|f| f[0]));
             }
         }
         (rx, heard)

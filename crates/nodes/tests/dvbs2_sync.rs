@@ -117,7 +117,7 @@ fn through_the_stage_in_real_time(iq: &[C32]) -> Heard {
 }
 
 fn brightness(frame: &common::VideoFrame) -> f64 {
-    let px = frame.samples.chunks_exact(4).step_by(97);
+    let px = frame.samples.as_chunks::<4>().0.iter().step_by(97);
     let (sum, n) = px.fold((0.0, 0usize), |(s, n), p| (s + p[0] as f64, n + 1));
     sum / n.max(1) as f64
 }

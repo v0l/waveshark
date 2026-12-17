@@ -169,7 +169,6 @@ impl Protocol for Ieee802154 {
     }
 
     /// The three things carried on it, because that is what a person types.
-
     fn frame_claim(&self) -> FrameClaim {
         FrameClaim::Band { width_hz: CHANNEL_WIDTH_HZ as u64 }
     }
@@ -185,7 +184,6 @@ impl Protocol for Ieee802154 {
     /// It cuts its own channels out of the span, for the reason `ble` does:
     /// a bank channel is [`dsp::source::BANK_CHANNEL_HZ`] wide at twice that
     /// rate, and this needs two megahertz at six.
-
     /// Nothing kept, as the other 2.4 GHz span-wide fronts keep nothing.
     ///
     /// A latched span-wide front end closes its band to the detector from the
@@ -200,7 +198,6 @@ impl Protocol for Ieee802154 {
     }
     /// Channel 11, which is where a Zigbee coordinator starts unless it was
     /// told otherwise.
-
     fn stage_label(&self, hz: f64) -> String {
         format!("{:.0} 802.15.4", hz / 1e6)
     }

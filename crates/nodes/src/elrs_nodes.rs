@@ -52,6 +52,8 @@ use crate::protocol::{FrameClaim, Placed, Placement, Protocol, Shape};
 use common::{C32, Result};
 use decode::elrs;
 pub use decode::elrs::ENVELOPE;
+
+type Delivery = (Vec<u8>, Option<Vec<C32>>, f32, f32);
 pub use decode::elrs::SPREADING_FACTORS;
 pub use decode::elrs::TAG;
 pub use decode::elrs::hex;
@@ -225,7 +227,7 @@ impl Simple for ElrsNode {
     fn process(&mut self, i: &Payload, o: &mut Payload, c: &mut NodeCtx<'_>) -> Result<()> {
         let Some(iq) = i.as_iq() else { return Ok(()) };
         self.reader.feed(iq);
-        while let Some(Found { packet, samples, rssi_dbfs, snr_db }) = self.reader.next() {
+        while let Some(Found { packet, samples, rssi_dbfs, snr_db }) = self.reader.packet() {
             let Some(bytes) = elrs::payload(&packet.symbols, packet.sf) else {
                 self.refused += 1;
                 c.warn(format!(
@@ -244,7 +246,7 @@ impl Simple for ElrsNode {
             // The link was just learned from the packets held back, and
             // they were this link's: they leave now, in order, the last
             // of them being this one.
-            let mut ready: Vec<(Vec<u8>, Option<Vec<C32>>, f32, f32)> = Vec::new();
+            let mut ready: Vec<Delivery> = Vec::new();
             if !known {
                 let held = std::mem::take(&mut self.unplaced);
                 let n = held.len();

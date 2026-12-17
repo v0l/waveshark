@@ -175,7 +175,7 @@ fn a_stereo_broadcast_separates_and_reports_its_blend() {
 
     let half = (r.audio.len() / 2) & !1;
     let (mut le, mut re) = (0.0f64, 0.0f64);
-    for f in r.audio[half..].chunks_exact(2) {
+    for f in r.audio[half..].as_chunks::<2>().0.iter() {
         le += (f[0] as f64).powi(2);
         re += (f[1] as f64).powi(2);
     }
@@ -207,7 +207,7 @@ fn a_mono_broadcast_yields_identical_channels() {
     let r = run(&mut n, &iq);
     let half = (r.audio.len() / 2) & !1;
     let mut worst = 0.0f32;
-    for f in r.audio[half..].chunks_exact(2) {
+    for f in r.audio[half..].as_chunks::<2>().0.iter() {
         worst = worst.max((f[0] - f[1]).abs());
     }
     assert!(worst < 0.02, "channels differ by {worst} on a mono broadcast");
@@ -222,7 +222,7 @@ fn disabling_stereo_still_produces_two_channels() {
     let r = run(&mut n, &iq);
     assert_eq!(r.spec.rate, RATE * 2.0);
     assert_eq!(r.audio.len(), iq.len() * 2);
-    for f in r.audio.chunks_exact(2) {
+    for f in r.audio.as_chunks::<2>().0.iter() {
         assert_eq!(f[0], f[1], "mono mode must duplicate, not separate");
     }
 }

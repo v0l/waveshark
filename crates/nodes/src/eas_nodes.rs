@@ -266,7 +266,6 @@ impl Protocol for Eas {
     /// The seven weather radio channels, which is where it can be found
     /// without anybody tuning anything. A station relaying an alert on its
     /// own channel is read by putting this stage on that channel's audio.
-
     /// The header says what it is: `ZCZC` and a form nothing else on the bus
     /// has. That matters because an alert rides any FM channel anybody
     /// relays it on, so where it was heard says nothing about it.

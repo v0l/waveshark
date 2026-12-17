@@ -173,7 +173,6 @@ impl Protocol for Stdc {
     /// The L-band downlinks to mobiles. Which channel a network control
     /// station is on depends on the satellite in view, so the band is the
     /// claim and the scanner table names the carriers inside it.
-
     fn stage_label(&self, hz: f64) -> String {
         format!("{:.4} STD-C", hz / 1e6)
     }

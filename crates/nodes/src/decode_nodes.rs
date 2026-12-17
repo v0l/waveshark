@@ -309,7 +309,6 @@ impl Simple for FskDetectNode {
             // decoded, so it is worth carrying even when no protocol matches.
             c.tag(Tag::new(d.at_sample, "fsk_separation_hz", TagValue::Float(sep)));
         }
-        let mut found = found;
         for d in &mut found {
             d.keying.params.separation_hz = sep as f32;
         }

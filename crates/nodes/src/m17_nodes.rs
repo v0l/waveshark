@@ -163,7 +163,7 @@ impl M17Node {
         }
         let mut pcm = [0i16; 160];
         let mut out = Vec::with_capacity(320);
-        for half in payload.chunks_exact(C2_FRAME_BYTES) {
+        for half in payload.as_chunks::<C2_FRAME_BYTES>().0 {
             self.codec.decode(&mut pcm, half);
             out.extend(pcm.iter().map(|s| *s as f32 / 32768.0));
         }
@@ -357,7 +357,7 @@ pub fn decode_stream_voice(payloads: &[u8]) -> Vec<f32> {
     let mut c2 = Codec2::new(Codec2Mode::MODE_3200);
     let mut pcm = [0i16; 160];
     let mut out = Vec::with_capacity(payloads.len() / C2_FRAME_BYTES * 160);
-    for half in payloads.chunks_exact(C2_FRAME_BYTES) {
+    for half in payloads.as_chunks::<C2_FRAME_BYTES>().0 {
         c2.decode(&mut pcm, half);
         out.extend(pcm.iter().map(|s| *s as f32 / 32768.0));
     }
@@ -401,7 +401,6 @@ impl Protocol for M17 {
     }
 
     /// The M17 calling frequency in Region 1.
-
     fn outputs(&self) -> &'static [PortKind] {
         &[PortKind::Packets, PortKind::Voice]
     }

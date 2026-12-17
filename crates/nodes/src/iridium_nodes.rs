@@ -196,10 +196,8 @@ impl Protocol for Iridium {
     /// The downlink band, duplex channels and the simplex ones above them:
     /// ring alerts are on the simplex channels and broadcasts on the duplex,
     /// and a scanner block may name either.
-
     /// The ring alert channel, which is the one frequency worth parking on:
     /// every satellite overhead transmits there.
-
     /// The front end's own tag, which is the only thing that tells these
     /// bits from any other burst read on an L-band centre: Inmarsat's
     /// channels are in the same band and its frames are bytes too.

@@ -367,7 +367,6 @@ impl Protocol for Gsm {
     /// The middle of the E-GSM 900 downlink. A beacon has no frequency
     /// worth compiling in: which carriers a network uses is licensed per
     /// operator and per country.
-
     fn stage_label(&self, hz: f64) -> String {
         match gsm::arfcn(hz) {
             Some(n) => format!("ARFCN {n}"),
