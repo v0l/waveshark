@@ -49,7 +49,9 @@ fn main() {
 
     let raw = std::fs::read(&path).expect("read capture");
     let samples: Vec<C32> = raw
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|p| C32::new((p[0] as f32 - 127.5) / 127.5, (p[1] as f32 - 127.5) / 127.5))
         .collect();
     println!("{path}: {:.1}s at {:.0} kS/s", samples.len() as f64 / rate, rate / 1000.0);

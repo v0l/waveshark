@@ -1431,9 +1431,8 @@ fn chirp_fit(freq: &[f32], rate: f64) -> (f32, f32) {
         return (0.0, 0.0);
     }
     let mut medians: Vec<f32> = Vec::with_capacity(freq.len() / BLOCK);
-    let mut block = [0f32; BLOCK];
-    for chunk in freq.chunks_exact(BLOCK) {
-        block.copy_from_slice(chunk);
+    for chunk in freq.as_chunks::<BLOCK>().0 {
+        let mut block = *chunk;
         block.sort_unstable_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         medians.push(block[BLOCK / 2]);
     }
@@ -1479,7 +1478,9 @@ mod tests {
         let rate: f64 = rate.parse().unwrap();
         let bytes = std::fs::read(path).unwrap();
         let iq: Vec<C32> = bytes
-            .chunks_exact(8)
+            .as_chunks::<8>()
+            .0
+            .iter()
             .map(|b| {
                 C32::new(
                     f32::from_le_bytes(b[0..4].try_into().unwrap()),

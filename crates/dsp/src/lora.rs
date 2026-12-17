@@ -818,7 +818,7 @@ impl ChirpReader {
     /// nothing whole to read yet. The packet's samples are taken out of the
     /// hold before it is returned, so the caller reads the packet and asks
     /// again.
-    pub fn next(&mut self) -> Option<Found> {
+    pub fn packet(&mut self) -> Option<Found> {
         if self.demods.is_empty() || self.held.len() < self.retry_at {
             return None;
         }

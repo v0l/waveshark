@@ -91,7 +91,7 @@ pub fn occupied_centre_hz(iq: &[C32], rate_hz: f64) -> f64 {
     let fft = FftPlanner::<f32>::new().plan_fft_forward(N);
     let mut psd = vec![0f32; N];
     let mut buf = vec![C32::default(); N];
-    for chunk in iq.chunks_exact(N).step_by(16).take(256) {
+    for chunk in iq.as_chunks::<N>().0.iter().step_by(16).take(256) {
         buf.copy_from_slice(chunk);
         fft.process(&mut buf);
         for (p, v) in psd.iter_mut().zip(&buf) {

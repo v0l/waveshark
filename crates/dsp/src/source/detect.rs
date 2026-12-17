@@ -800,8 +800,8 @@ impl SourceDetector {
         if let Some(last) = steps.last() {
             self.frame = last.frame + 1;
             let bins = Bins { rows: &rows, f: count - 1 };
-            for i in 0..n {
-                self.ratio[i] = bins.ratio(i);
+            for (i, ratio) in self.ratio.iter_mut().enumerate().take(n) {
+                *ratio = bins.ratio(i);
             }
         }
         self.rows = rows;

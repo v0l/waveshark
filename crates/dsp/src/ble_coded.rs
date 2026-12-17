@@ -109,7 +109,7 @@ pub fn encode_block(bits: &[bool], coding: Coding) -> Vec<bool> {
 fn despread(symbols: &[f32], coding: Coding) -> Vec<f32> {
     match coding {
         Coding::S2 => symbols.to_vec(),
-        Coding::S8 => symbols.chunks_exact(4).map(|c| (c[0] + c[1] - c[2] - c[3]) / 4.0).collect(),
+        Coding::S8 => symbols.as_chunks::<4>().0.iter().map(|c| (c[0] + c[1] - c[2] - c[3]) / 4.0).collect(),
     }
 }
 
@@ -124,7 +124,7 @@ fn viterbi(soft: &[f32], want_bits: usize) -> Vec<bool> {
     metric[0] = 0.0;
     let mut back = vec![[0u8; STATES]; steps];
 
-    for (t, chunk) in soft.chunks_exact(2).take(steps).enumerate() {
+    for (t, chunk) in soft.as_chunks::<2>().0.iter().take(steps).enumerate() {
         let (r0, r1) = (chunk[0], chunk[1]);
         let mut next = [f32::NEG_INFINITY; STATES];
         for (state, &m) in metric.iter().enumerate() {

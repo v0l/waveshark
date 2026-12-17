@@ -5,7 +5,9 @@ fn main() {
     let center: f64 = std::env::args().nth(2).map_or(5_805e6, |s| s.parse().expect("hertz"));
     let bytes = std::fs::read(&path).expect("read");
     let iq: Vec<C32> = bytes
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| C32::new(c[0] as i8 as f32 / 128.0, c[1] as i8 as f32 / 128.0))
         .collect();
     let mut span = dsp::artosyn::Span::new(20e6, center, &[center]).expect("the channel fits");

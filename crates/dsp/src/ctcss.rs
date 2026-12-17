@@ -272,10 +272,10 @@ mod tests {
                     // 150 Hz up to 230 and back, twice a second, with the
                     // harmonics that go with it.
                     let pitch = 190.0 + 40.0 * (std::f64::consts::TAU * 2.0 * t).sin();
-                    for h in 1..=8 {
+                    for (h, ph) in phase.iter_mut().enumerate().skip(1) {
                         let f = pitch * h as f64;
-                        phase[h] += std::f64::consts::TAU * f / RATE;
-                        v += phase[h].sin() as f32 * 0.25 / h as f32;
+                        *ph += std::f64::consts::TAU * f / RATE;
+                        v += ph.sin() as f32 * 0.25 / h as f32;
                     }
                 }
                 v

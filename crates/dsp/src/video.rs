@@ -439,7 +439,7 @@ impl Sound {
     }
 
     /// The rate the audio comes out at.
-    pub fn rate(&self) -> f64 {
+    pub fn out_rate(&self) -> f64 {
         self.out_rate
     }
 

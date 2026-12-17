@@ -376,8 +376,8 @@ impl Slot {
                     // Max-log: the best tone that would have carried a one
                     // against the best that would have carried a zero.
                     let (mut one, mut zero) = (f32::MIN, f32::MIN);
-                    for pattern in 0..self.wf.tones {
-                        let v = tone(self.wf.gray[pattern] as usize);
+                    for (pattern, &symbol) in self.wf.gray.iter().enumerate().take(self.wf.tones) {
+                        let v = tone(symbol as usize);
                         best = best.max(v);
                         match pattern >> (bits - 1 - b) & 1 {
                             1 => one = one.max(v),

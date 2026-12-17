@@ -7,7 +7,7 @@ fn main() {
     let mut v = dsp::conv::Viterbi::new(dsp::conv::K7_X_FIRST);
     let mut out = Vec::new();
     let t = common::time::Instant::now();
-    for pair in soft.chunks_exact(2) {
+    for pair in soft.as_chunks::<2>().0 {
         v.push_step(pair, &mut out);
     }
     let step = t.elapsed().as_secs_f64();

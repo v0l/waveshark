@@ -27,7 +27,9 @@ static MPX: LazyLock<Option<(Vec<f32>, f64)>> = LazyLock::new(mpx);
 fn mpx() -> Option<(Vec<f32>, f64)> {
     let raw = std::fs::read(FIXTURE).ok()?;
     let samples: Vec<C32> = raw
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|p| C32::new((p[0] as f32 - 127.5) / 127.5, (p[1] as f32 - 127.5) / 127.5))
         .collect();
     let rate = RATE;

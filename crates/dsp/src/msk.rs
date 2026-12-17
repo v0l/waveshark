@@ -344,8 +344,9 @@ mod tests {
         let cfg = MskConfig::ACARS;
         let bytes = b"\x16\x16\x16\x02QU WAVESHARK\x7f";
         let got = round_trip(12_500.0, cfg, &bits_of(bytes));
-        let read: Vec<u8> = got
-            .chunks_exact(8)
+        let read: Vec<u8> = got.as_chunks::<8>()
+            .0
+            .iter()
             .map(|c| c.iter().enumerate().fold(0u8, |b, (i, &x)| b | u8::from(x) << i))
             .collect();
         assert_eq!(read.len(), 16);

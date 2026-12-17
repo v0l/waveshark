@@ -117,7 +117,9 @@ fn dibit_step(b0: u8, b1: u8) -> i8 {
 
 /// Training bits as the complex steps a clean burst would show.
 fn train_steps(bits: &[u8]) -> Vec<C32> {
-    bits.chunks_exact(2)
+    bits.as_chunks::<2>()
+        .0
+        .iter()
         .map(|d| {
             let a = std::f32::consts::FRAC_PI_4 * dibit_step(d[0], d[1]) as f32;
             C32::new(a.cos(), a.sin())
@@ -684,7 +686,7 @@ pub mod synth {
         let mut phase = 0.0f64;
         let mut out = Vec::new();
         let mut emitted = 0usize;
-        for (k, d) in bits.chunks_exact(2).enumerate() {
+        for (k, d) in bits.as_chunks::<2>().0.iter().enumerate() {
             phase += std::f64::consts::FRAC_PI_4 * f64::from(dibit_step(d[0], d[1]));
             let until = ((k + 1) as f64 * sps).round() as usize;
             while emitted < until {

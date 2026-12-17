@@ -204,15 +204,15 @@ pub fn golay_decode(word: u32) -> Option<(u16, u32)> {
     if syndrome.count_ones() <= 3 {
         return Some((data, syndrome.count_ones()));
     }
-    for i in 0..12 {
-        let s = syndrome ^ GOLAY_P[i];
+    for (i, parity_bit) in GOLAY_P.iter().enumerate() {
+        let s = syndrome ^ parity_bit;
         if s.count_ones() <= 2 {
             return Some((data ^ (1 << i), s.count_ones() + 1));
         }
     }
-    for i in 0..12 {
-        for j in i + 1..12 {
-            let s = syndrome ^ GOLAY_P[i] ^ GOLAY_P[j];
+    for (i, first) in GOLAY_P.iter().enumerate() {
+        for (j, second) in GOLAY_P.iter().enumerate().skip(i + 1) {
+            let s = syndrome ^ first ^ second;
             if s.count_ones() <= 1 {
                 return Some((data ^ (1 << i) ^ (1 << j), s.count_ones() + 2));
             }
@@ -234,7 +234,7 @@ pub fn unpack(bytes: &[u8], out: &mut Vec<u8>) {
 /// Pack bits back into bytes, most significant bit first. Trailing bits that
 /// do not fill a byte are dropped.
 pub fn pack(bits: &[u8]) -> Vec<u8> {
-    bits.chunks_exact(8).map(|c| c.iter().fold(0u8, |acc, &b| acc << 1 | b)).collect()
+    bits.as_chunks::<8>().0.iter().map(|c| c.iter().fold(0u8, |acc, &b| acc << 1 | b)).collect()
 }
 
 #[cfg(test)]

@@ -33,7 +33,7 @@ pub fn occupied_within(iq: &[C32], rate_hz: f64, within_hz: f64) -> Option<Band>
     let fft = FftPlanner::<f32>::new().plan_fft_forward(BINS);
     let mut power = vec![0f32; BINS];
     let mut buf = vec![C32::new(0.0, 0.0); BINS];
-    for chunk in iq.chunks_exact(BINS) {
+    for chunk in iq.as_chunks::<BINS>().0 {
         for (i, (b, x)) in buf.iter_mut().zip(chunk).enumerate() {
             *b = x * hann(i, BINS);
         }
@@ -135,7 +135,7 @@ pub fn spurs(iq: &[C32], rate_hz: f64) -> Vec<f64> {
     let fft = FftPlanner::<f32>::new().plan_fft_forward(LINES);
     let mut power = vec![0f32; LINES];
     let mut buf = vec![C32::new(0.0, 0.0); LINES];
-    for chunk in iq.chunks_exact(LINES) {
+    for chunk in iq.as_chunks::<LINES>().0 {
         for (i, (b, x)) in buf.iter_mut().zip(chunk).enumerate() {
             *b = x * hann(i, LINES);
         }

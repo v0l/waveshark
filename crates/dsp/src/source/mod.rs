@@ -984,9 +984,9 @@ mod tests {
             seed ^= seed << 17;
             (seed >> 11) as f32 / (1u64 << 53) as f32
         };
-        for i in 500_000..3_500_000usize {
+        for sample in &mut x[500_000..3_500_000] {
             let n = C32::new(rnd() - 0.5, rnd() - 0.5);
-            x[i] += n * 0.35;
+            *sample += n * 0.35;
         }
         let mut ph = 0.0f64;
         for i in 0..3_000_000usize {

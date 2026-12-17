@@ -50,7 +50,7 @@ pub fn viterbi(soft: &[f32], steps: usize) -> Vec<u8> {
         let (s0, s1) = (soft[2 * k], soft[2 * k + 1]);
         next.fill(f32::NEG_INFINITY);
         let mut choice = 0u16;
-        for t in 0..STATES {
+        for (t, slot) in next.iter_mut().enumerate() {
             let u = (t & 1) as u8;
             for from in [t >> 1, (t >> 1) | 8] {
                 if metric[from] == f32::NEG_INFINITY {
@@ -59,8 +59,8 @@ pub fn viterbi(soft: &[f32], steps: usize) -> Vec<u8> {
                 let (g0, g1) = outputs(u, from as u8);
                 let m =
                     metric[from] + if g0 == 1 { s0 } else { -s0 } + if g1 == 1 { s1 } else { -s1 };
-                if m > next[t] {
-                    next[t] = m;
+                if m > *slot {
+                    *slot = m;
                     choice = choice & !(1 << t) | u16::from(from >= 8) << t;
                 }
             }

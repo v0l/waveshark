@@ -124,8 +124,8 @@ impl SpurCancel {
                 std::array::from_fn(|k| (self.phase + self.turn * k as f64).sin_cos());
             let mut pr = f32x8::new(tones.map(|(_, cos)| cos as f32));
             let mut pi = f32x8::new(tones.map(|(sin, _)| sin as f32));
-            let mut blocks = chunk.chunks_exact_mut(SPUR_LANES);
-            for block in &mut blocks {
+            let (blocks, remainder) = chunk.as_chunks_mut::<SPUR_LANES>();
+            for block in blocks {
                 let xr = f32x8::new(std::array::from_fn(|k| block[k].re));
                 let xi = f32x8::new(std::array::from_fn(|k| block[k].im));
                 let mut sr = (xr * pr + xi * pi) * alpha;
@@ -147,7 +147,7 @@ impl SpurCancel {
                 (pr, pi) = (pr * step_re - pi * step_im, pr * step_im + pi * step_re);
             }
             let (pr, pi) = (pr.to_array(), pi.to_array());
-            for (k, s) in blocks.into_remainder().iter_mut().enumerate() {
+            for (k, s) in remainder.iter_mut().enumerate() {
                 let tone = C32::new(pr[k], pi[k]);
                 a = a * beta + *s * tone.conj() * alpha;
                 *s -= a * tone;
@@ -250,7 +250,7 @@ mod tests {
     fn the_notch_is_narrower_than_the_narrowest_channel() {
         // 1 kHz against 12.5 kHz narrowband voice, and against the 2.4 kHz
         // either side of the RDS subcarrier.
-        assert!(DEFAULT_CUTOFF_HZ < 12_500.0 / 4.0);
+        const { assert!(DEFAULT_CUTOFF_HZ < 12_500.0 / 4.0) };
     }
 
     #[test]

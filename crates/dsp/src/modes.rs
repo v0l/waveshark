@@ -444,7 +444,7 @@ impl ModeSDetector {
             edges.resize(2 * count + 1, 0);
             let (first, rest) = edges.split_first_mut().expect("at least one edge");
             *first = ceil_at(offset) as u32;
-            for (k, pair) in rest.chunks_exact_mut(2).enumerate() {
+            for (k, pair) in rest.as_chunks_mut::<2>().0.iter_mut().enumerate() {
                 let p = offset + k as f64 * spus;
                 pair[0] = ceil_at(p + half) as u32;
                 pair[1] = ceil_at(p + spus) as u32;

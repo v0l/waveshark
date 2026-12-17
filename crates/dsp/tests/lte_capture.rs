@@ -12,7 +12,7 @@ fn capture() -> Option<Vec<C32>> {
         return None;
     };
     let level = |a: u8, b: u8| f32::from(i16::from_le_bytes([a, b])) / 32768.0;
-    Some(raw.chunks_exact(4).map(|c| C32::new(level(c[0], c[1]), level(c[2], c[3]))).collect())
+    Some(raw.as_chunks::<4>().0.iter().map(|c| C32::new(level(c[0], c[1]), level(c[2], c[3]))).collect())
 }
 
 fn hear(iq: &[C32], channel_hz: f64) -> Vec<Heard> {
@@ -119,7 +119,9 @@ fn srsran(name: &str, rate: f64) -> Option<Vec<Heard>> {
         return None;
     };
     let iq: Vec<C32> = raw
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| C32::new(f32::from(c[0] as i8) / 128.0, f32::from(c[1] as i8) / 128.0))
         .collect();
     let mut rx = Receiver::new(rate, 806e6, 806e6).expect("an LTE rate");

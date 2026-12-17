@@ -50,7 +50,7 @@ pub fn to_signal(
     // average, and a burst decimated into a few hundred samples has a
     // spectrum that is one draw of a chi-squared rather than an estimate.
     while occ < target && z.len() >= 8192 && rate > 1.0 {
-        z = z.chunks_exact(2).map(|p| (p[0] + p[1]) * 0.5).collect();
+        z = z.as_chunks::<2>().0.iter().map(|p| (p[0] + p[1]) * 0.5).collect();
         rate /= 2.0;
         occ *= 2.0;
     }

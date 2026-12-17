@@ -186,8 +186,8 @@ fn rotate_wide(flat: &mut [f32], phasors: [f32; WIDTH * 2], step4: [f32; 2]) {
         let a = v.to_array();
         f32x8::from([a[1], a[0], a[3], a[2], a[5], a[4], a[7], a[6]])
     };
-    for reg in flat.chunks_exact_mut(WIDTH * 2) {
-        let x = f32x8::from(<[f32; 8]>::try_from(&*reg).unwrap());
+    for reg in flat.as_chunks_mut::<{ WIDTH * 2 }>().0 {
+        let x = f32x8::from(*reg);
         let y = x.mul_add(dup_re(p), swap(x) * (dup_im(p) * sign));
         reg.copy_from_slice(&y.to_array());
         p = p.mul_add(r_re, swap(p) * r_im);

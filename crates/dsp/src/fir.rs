@@ -345,15 +345,15 @@ unsafe fn dot_avx2(w: &[f32], h: &[f32]) -> [f32; LANES] {
 fn dot_wide(w: &[f32], h: &[f32]) -> [f32; LANES] {
     use wide::f32x8;
     let (mut a0, mut a1, mut a2, mut a3) = (f32x8::ZERO, f32x8::ZERO, f32x8::ZERO, f32x8::ZERO);
-    let mut wc = w.chunks_exact(LANES * 4);
-    let mut hc = h.chunks_exact(LANES * 4);
-    for (wq, hq) in (&mut wc).zip(&mut hc) {
+    let (wc, wr) = w.as_chunks::<{ LANES * 4 }>();
+    let (hc, hr) = h.as_chunks::<{ LANES * 4 }>();
+    for (wq, hq) in wc.iter().zip(hc) {
         a0 = load(&wq[0..8]).mul_add(load(&hq[0..8]), a0);
         a1 = load(&wq[8..16]).mul_add(load(&hq[8..16]), a1);
         a2 = load(&wq[16..24]).mul_add(load(&hq[16..24]), a2);
         a3 = load(&wq[24..32]).mul_add(load(&hq[24..32]), a3);
     }
-    for (wq, hq) in wc.remainder().chunks_exact(LANES).zip(hc.remainder().chunks_exact(LANES)) {
+    for (wq, hq) in wr.as_chunks::<LANES>().0.iter().zip(hr.as_chunks::<LANES>().0) {
         a0 = load(wq).mul_add(load(hq), a0);
     }
     ((a0 + a1) + (a2 + a3)).to_array()

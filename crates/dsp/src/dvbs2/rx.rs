@@ -735,9 +735,9 @@ fn soft_bits_n<const N: usize, const B: usize>(
     use wide::f32x8;
     let points: [C32; N] = std::array::from_fn(|i| points[i]);
     let scales = f32x8::splat(scale);
-    let mut chunks = symbols.chunks_exact(8);
+    let (chunks, remainder) = symbols.as_chunks::<8>();
     let mut bits = [[0f32; 8]; B];
-    for chunk in &mut chunks {
+    for chunk in chunks {
         let re = f32x8::new(std::array::from_fn(|k| chunk[k].re));
         let im = f32x8::new(std::array::from_fn(|k| chunk[k].im));
         let mut zero = [f32x8::splat(f32::MAX); B];
@@ -760,7 +760,7 @@ fn soft_bits_n<const N: usize, const B: usize>(
             out.extend(bits.iter().map(|b| b[k]));
         }
     }
-    for &y in chunks.remainder() {
+    for &y in remainder {
         let mut d = [0f32; N];
         for (d, p) in d.iter_mut().zip(&points) {
             *d = (y - p).norm_sqr();

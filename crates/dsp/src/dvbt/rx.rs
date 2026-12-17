@@ -304,11 +304,11 @@ impl Dvbt {
         // The backoff is a known delay, so take its phase ramp out before the
         // pilots are looked at rather than asking them to carry it.
         if backoff > 0 {
-            for k in 0..n {
+            for (k, point) in self.grid.iter_mut().take(n).enumerate() {
                 let f = if k < n / 2 { k as f64 } else { k as f64 - n as f64 };
                 let a = wrap(TAU * f * backoff as f64 / n as f64);
                 let (s, c) = a.sin_cos();
-                self.grid[k] *= C32::new(c as f32, s as f32);
+                *point *= C32::new(c as f32, s as f32);
             }
         }
 

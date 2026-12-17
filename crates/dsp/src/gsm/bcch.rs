@@ -229,9 +229,9 @@ mod tests {
         // Bit 0 of byte 0 is the first bit into the encoder, so the first two
         // coded bits are its two outputs and nothing else is set yet.
         let mut coded = [0u8; CODED_BITS];
-        for k in 0..CODED_BITS {
+        for (k, slot) in coded.iter_mut().enumerate() {
             let (b, j) = place(k);
-            coded[k] = bursts[b][j];
+            *slot = bursts[b][j];
         }
         assert_eq!(&coded[..2], &[1, 1], "the low bit of the first octet leads");
         // And back again through the decoder.

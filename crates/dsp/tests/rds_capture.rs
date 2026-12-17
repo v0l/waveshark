@@ -67,7 +67,9 @@ fn decode() -> Option<Decoded> {
         chunk.clear();
         chunk.extend(
             bytes
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|p| C32::new((p[0] as f32 - 127.5) / 127.5, (p[1] as f32 - 127.5) / 127.5)),
         );
         iq.clear();

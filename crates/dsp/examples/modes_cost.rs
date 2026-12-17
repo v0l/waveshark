@@ -29,7 +29,9 @@ fn main() {
     let iq: Vec<C32> = match &arg {
         Some(path) => std::fs::read(path)
             .expect("capture")
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| C32::new((c[0] as f32 - 127.5) / 127.5, (c[1] as f32 - 127.5) / 127.5))
             .collect(),
         None => noise((rate * 4.0) as usize),

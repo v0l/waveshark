@@ -624,7 +624,7 @@ pub fn frame_symbols(kind: Kind, contents: &[u8], number: u16, lich: &[u8; 6]) -
     }
 
     let mut out = sync_symbols(sync).to_vec();
-    for d in type4.chunks_exact(2) {
+    for d in type4.as_chunks::<2>().0 {
         out.push(symbol(d[0] << 1 | d[1]));
     }
     out
@@ -693,7 +693,7 @@ mod tests {
     /// A whole transmission the way a radio sends one: preamble, link setup,
     /// then stream frames.
     fn transmission(frames: usize) -> Vec<f32> {
-        let setup = lsf(0xFFFF_FFFF_FFFF, 0x0000_9FDD_51, 0x0005);
+        let setup = lsf(0xFFFF_FFFF_FFFF, 0x0000_009F_DD51, 0x0005);
         let mut symbols = preamble_symbols();
         symbols.extend(frame_symbols(Kind::Lsf, &setup, 0, &[0; 6]));
         for n in 0..frames {
@@ -713,7 +713,7 @@ mod tests {
         let frames = run(&audio);
         assert_eq!(frames.len(), 13, "expected the link setup and twelve stream frames");
         let Body::Lsf(got) = frames[0].body else { panic!("first frame is not a link setup") };
-        assert_eq!(got, lsf(0xFFFF_FFFF_FFFF, 0x0000_9FDD_51, 0x0005));
+        assert_eq!(got, lsf(0xFFFF_FFFF_FFFF, 0x0000_009F_DD51, 0x0005));
         for (n, f) in frames[1..].iter().enumerate() {
             let Body::Stream { number, payload, lich_errors, .. } = f.body else {
                 panic!("frame {n} is not a stream frame")

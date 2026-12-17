@@ -146,7 +146,9 @@ impl Frame {
         let mode = MODES.iter().find(|(c, _)| *c == code).map(|(_, m)| *m)?;
         let fiw = u32::from_be_bytes([bytes[2], bytes[3], bytes[4], bytes[5]]);
         let words: Vec<u32> = bytes[6..]
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|c| u32::from_be_bytes([c[0], c[1], c[2], c[3]]))
             .collect();
         let phase_words = mode.phases() * PHASE_WORDS;
@@ -161,7 +163,7 @@ impl Frame {
             mode,
             fiw,
             phases: phases.chunks(PHASE_WORDS).map(<[u32]>::to_vec).collect(),
-            carried: carried.chunks_exact(2).map(|c| [c[0], c[1]]).collect(),
+            carried: carried.as_chunks::<2>().0.iter().map(|c| [c[0], c[1]]).collect(),
         })
     }
 }

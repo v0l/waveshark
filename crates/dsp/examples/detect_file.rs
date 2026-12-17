@@ -9,7 +9,9 @@ fn main() {
     let bw: f64 = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(0.0);
     let bytes = std::fs::read(&path).unwrap();
     let iq: Vec<C32> = bytes
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| C32::new((c[0] as f32 - 127.5) / 127.5, (c[1] as f32 - 127.5) / 127.5))
         .collect();
     let mut det = SourceDetector::new(rate, bw, SourceConfig::default());
