@@ -718,8 +718,6 @@ pub fn decode(bits: &[bool], from: usize) -> Option<Frame> {
             (o + 8 <= bits.len())
                 .then(|| (0..8).fold(0u8, |a, k| (a << 1) | u8::from(bits[o + k] != inverted)))
         };
-        // The length has not arrived: whatever follows is not decidable
-        // yet, and a later call will find this start byte again.
         let want = (byte_at(7)? as usize).clamp(MIN_FRAME, MAX_FRAME);
         let frame: Option<Vec<u8>> = (0..want).map(byte_at).collect();
         match frame.as_deref().and_then(parse) {
