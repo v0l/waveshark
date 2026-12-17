@@ -141,8 +141,8 @@ impl ModelParameters {
         let mut rm0 = 0.0f32;
         let mut rm1 = 0.0f32;
 
-        for l in 1..=band_count {
-            let amplitude_squared = self.spectral_amplitudes[l] * self.spectral_amplitudes[l];
+        for (l, &amplitude) in self.spectral_amplitudes.iter().enumerate().take(band_count + 1).skip(1) {
+            let amplitude_squared = amplitude * amplitude;
             rm0 += amplitude_squared;
             rm1 += amplitude_squared * (frequency * l as f64).cos() as f32;
         }
@@ -182,16 +182,16 @@ impl ModelParameters {
 
         // Algorithm 109 - remove energy differential of enhanced amplitudes.
         let mut denominator = 0.0f32;
-        for l in 1..=band_count {
-            denominator += enhanced[l] * enhanced[l];
+        for &value in enhanced.iter().take(band_count + 1).skip(1) {
+            denominator += value * value;
         }
 
         let y = (rm0 / denominator).sqrt();
 
         // Algorithm 110 - scale enhanced amplitudes to remove energy
         // differential.
-        for l in 1..=band_count {
-            enhanced[l] *= y;
+        for value in enhanced.iter_mut().take(band_count + 1).skip(1) {
+            *value *= y;
         }
 
         // Algorithm 111 - calculate local energy.
@@ -237,8 +237,8 @@ impl ModelParameters {
 
         // Algorithm 114 - calculate amplitude measure.
         let mut amplitude_measure = 0.0f64;
-        for l in 1..=l {
-            amplitude_measure += self.enhanced_spectral_amplitudes[l] as f64;
+        for &amplitude in self.enhanced_spectral_amplitudes.iter().take(l + 1).skip(1) {
+            amplitude_measure += amplitude as f64;
         }
 
         // Algorithm 115 - calculate amplitude threshold.
@@ -254,8 +254,8 @@ impl ModelParameters {
         // measure is greater than amplitude threshold.
         if amplitude_measure > tm as f64 {
             let scale = tm as f64 / amplitude_measure;
-            for l in 1..=l {
-                self.enhanced_spectral_amplitudes[l] *= scale as f32;
+            for amplitude in self.enhanced_spectral_amplitudes.iter_mut().take(l + 1).skip(1) {
+                *amplitude *= scale as f32;
             }
         }
     }
@@ -369,8 +369,8 @@ impl MbeSynthesizer {
 
         let multiplier = TWO56_OVER_TWO_PI * voice_parameters.frequency;
 
-        for l in 1..=voice_parameters.l {
-            a[l] = ((l as f32 - 0.5) * multiplier).ceil() as i32;
+        for (l, edge) in a.iter_mut().enumerate().skip(1) {
+            *edge = ((l as f32 - 0.5) * multiplier).ceil() as i32;
         }
 
         a
@@ -383,8 +383,8 @@ impl MbeSynthesizer {
 
         let multiplier = TWO56_OVER_TWO_PI * voice_parameters.frequency;
 
-        for x in 1..=voice_parameters.l {
-            b[x] = ((x as f32 + 0.5) * multiplier).ceil() as i32;
+        for (x, edge) in b.iter_mut().enumerate().skip(1) {
+            *edge = ((x as f32 + 0.5) * multiplier).ceil() as i32;
         }
 
         b
@@ -574,7 +574,7 @@ impl MbeSynthesizer {
         let exceeds_threshold =
             (current_frequency - previous_frequency).abs() >= (0.1 * current_frequency);
 
-        for n in 0..SAMPLES_PER_FRAME {
+        for (n, voiced_sample) in voiced.iter_mut().enumerate() {
             for l in 1..=max_l {
                 let l = l as i32;
                 let nf = n as f32;
@@ -584,14 +584,14 @@ impl MbeSynthesizer {
                         // Algorithm 133
                         let previous_phase = self.previous_phase_o[l as usize]
                             + (previous_frequency * nf * l as f32);
-                        voiced[n] += 2.0
+                        *voiced_sample += 2.0
                             * (synthesis_window(n as i32)
                                 * previous_m[l as usize]
                                 * cos64(previous_phase));
 
                         let current_phase = current_phase_o[l as usize]
                             + (current_frequency * (nf - SAMPLES_PER_FRAME as f32) * l as f32);
-                        voiced[n] += 2.0
+                        *voiced_sample += 2.0
                             * (synthesis_window(n as i32 - SAMPLES_PER_FRAME as i32)
                                 * current_m[l as usize]
                                 * cos64(current_phase));
@@ -619,11 +619,11 @@ impl MbeSynthesizer {
                                 * ((l * n as i32 * n as i32) as f32 / 320.0));
 
                         // Algorithm 134
-                        voiced[n] += 2.0 * (amplitude * cos64(phase));
+                        *voiced_sample += 2.0 * (amplitude * cos64(phase));
                     }
                 } else if !current_voicing[l as usize] && previous_voicing[l as usize] {
                     // Algorithm 131
-                    voiced[n] += 2.0
+                    *voiced_sample += 2.0
                         * (synthesis_window(n as i32)
                             * previous_m[l as usize]
                             * cos64(
@@ -632,7 +632,7 @@ impl MbeSynthesizer {
                             ));
                 } else if current_voicing[l as usize] && !previous_voicing[l as usize] {
                     // Algorithm 132
-                    voiced[n] += 2.0
+                    *voiced_sample += 2.0
                         * (synthesis_window(n as i32 - SAMPLES_PER_FRAME as i32)
                             * current_m[l as usize]
                             * cos64(

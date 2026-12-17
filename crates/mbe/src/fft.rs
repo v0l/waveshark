@@ -74,8 +74,8 @@ mod tests {
         let fft = RealFft256::new();
         let mut a = [0.0f32; 256];
         // Real sine of 4 cycles, matching a Hermitian spectrum.
-        for n in 0..256 {
-            a[n] = ((2.0 * std::f32::consts::PI * 4.0 * n as f32) / 256.0).sin();
+        for (n, sample) in a.iter_mut().enumerate() {
+            *sample = ((2.0 * std::f32::consts::PI * 4.0 * n as f32) / 256.0).sin();
         }
 
         let original = a;

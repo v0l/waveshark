@@ -288,7 +288,7 @@ mod tests {
 
     #[test]
     fn hamming15_corrects_single_bit_errors() {
-        let codeword = hamming15_encode(0b1010_1011_001).get_int_range(0, 14);
+        let codeword = hamming15_encode(0b101_0101_1001).get_int_range(0, 14);
         for bit in 0..15 {
             let mut frame = BitFrame::new(15);
             frame.load(0, 15, codeword as u64);

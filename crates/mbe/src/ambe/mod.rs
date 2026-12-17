@@ -303,10 +303,10 @@ impl AmbeModelParameters {
         let l = self.base.l;
         let mut voicing = vec![false; l + 1];
 
-        for band in 1..=l {
+        for (band, flag) in voicing.iter_mut().enumerate().take(l + 1).skip(1) {
             let voice_index =
                 (band as f32 * self.base.frequency * 16.0 / std::f32::consts::TAU) as usize;
-            voicing[band] = decisions[voice_index];
+            *flag = decisions[voice_index];
         }
 
         self.base.voicing = voicing;
@@ -351,13 +351,13 @@ impl AmbeModelParameters {
         // Alg 27 & 28: inverse DCT of G. Java multiplies by the double
         // literal 2.0, so each += accumulates in f64 and narrows to f32.
         let mut r = [0.0f32; 9];
-        for i in 1..=8usize {
-            r[i] = g[1];
+        for (i, ri) in r.iter_mut().enumerate().skip(1) {
+            *ri = g[1];
 
-            for m in 2..=8usize {
+            for (m, &gm) in g.iter().enumerate().skip(2) {
                 let arg = (pi * (m - 1) as f32 * (i as f32 - 0.5)) / 8.0;
                 let cos = (arg as f64).cos() as f32;
-                r[i] = ((r[i] as f64) + (2.0 * g[m] as f64 * cos as f64)) as f32;
+                *ri = ((*ri as f64) + (2.0 * gm as f64 * cos as f64)) as f32;
             }
         }
 
@@ -401,9 +401,9 @@ impl AmbeModelParameters {
             for jj in 1..=j[i] {
                 let mut acc = c[i][1];
 
-                for k in 2..=j[i] {
+                for (k, &ck) in c[i].iter().enumerate().take(j[i] + 1).skip(2) {
                     let arg = (pi * (k - 1) as f32 * (jj as f32 - 0.5)) / j[i] as f32;
-                    acc += 2.0f32 * c[i][k] * ((arg as f64).cos() as f32);
+                    acc += 2.0f32 * ck * ((arg as f64).cos() as f32);
                 }
 
                 t[l_pointer] = acc;
@@ -828,9 +828,9 @@ mod tests {
     /// Golay(23,12) codeword: 12 data bits then the 11 checksum bits.
     fn golay23_codeword(data: u32) -> u32 {
         let mut checksum = 0u32;
-        for i in 0..12 {
+        for (i, checksum_word) in GOLAY_CHECKSUMS.iter().enumerate().take(12) {
             if (data >> (11 - i)) & 1 == 1 {
-                checksum ^= GOLAY_CHECKSUMS[i];
+                checksum ^= checksum_word;
             }
         }
         (data << 11) | checksum

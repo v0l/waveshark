@@ -322,15 +322,15 @@ impl ImbeFrame {
         let mut c = vec![vec![0.0f32; columns]; 7];
 
         // Alg 69 & 70 - gain vector R as inverse DCT of G, into C[i][1].
-        for i in 1..=6usize {
-            c[i][1] = g[1];
+        for (i, row) in c.iter_mut().enumerate().take(7).skip(1) {
+            row[1] = g[1];
 
-            for m in 2..=6usize {
+            for (m, &gm) in g.iter().enumerate().take(7).skip(2) {
                 // Java mixes f64 Math.PI with f32 subterms; the cos argument
                 // is computed in f64 and the result narrowed to f32.
                 let angle =
                     std::f64::consts::PI * (m - 1) as f64 * ((i as f32 - 0.5f32) as f64) / 6.0;
-                c[i][1] += 2.0f32 * g[m] * angle.cos() as f32;
+                row[1] += 2.0f32 * gm * angle.cos() as f32;
             }
         }
 
@@ -363,11 +363,11 @@ impl ImbeFrame {
                 t[l_index] = c[i][1];
 
                 if ji >= 2 {
-                    for k in 2..=ji {
+                    for (k, &ck) in c[i].iter().enumerate().take(ji + 1).skip(2) {
                         let angle =
                             std::f64::consts::PI * (k - 1) as f64 * ((j as f32 - 0.5f32) as f64)
                                 / (ji as f32 as f64);
-                        t[l_index] += 2.0f32 * c[i][k] * angle.cos() as f32;
+                        t[l_index] += 2.0f32 * ck * angle.cos() as f32;
                     }
                 }
 
