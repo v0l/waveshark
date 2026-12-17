@@ -304,3 +304,10 @@ jobs:
           files: |
             artifacts/waveshark-*
             artifacts/wave1090-*
+      - uses: v0l/apt-publish@v1
+        if: ${{ !contains(github.ref_name, '-') }}
+        with:
+          project: waveshark
+          debs: artifacts/*.deb
+          user: ${{ secrets.APT_API_USER }}
+          password: ${{ secrets.APT_API_PASSWORD }}
