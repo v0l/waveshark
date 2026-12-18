@@ -76,14 +76,20 @@ jobs:
       # nothing has to be pointed at by hand.
       - name: macOS libraries
         if: runner.os == 'macOS'
-        run: brew install limesuite pkg-config ffmpeg
+        run: |
+          brew install limesuite pkg-config ffmpeg
+          prefix=$(brew --prefix ffmpeg)
+          echo "FFMPEG_DIR=$prefix" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=$prefix/lib/pkgconfig:$(brew --prefix)/lib/pkgconfig" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=$prefix/lib:$(brew --prefix)/lib" >> "$GITHUB_ENV"
+          echo "FFMPEG_VERSION=$(brew info ffmpeg --json | jq -r '.[0].installed[0].version')" >> "$GITHUB_ENV"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.name }}
+          key: ${{ matrix.name }}-${{ env.FFMPEG_VERSION }}
 
       # Every job names its features rather than taking the defaults. A build
       # from source has TETRA decryption and the AMBE vocoder on, and neither
