@@ -5,8 +5,9 @@ pkgdesc='A software defined radio receiver that decodes what it hears'
 arch=('x86_64' 'aarch64')
 url='https://github.com/v0l/waveshark'
 license=('GPL-3.0-or-later')
-depends=('alsa-lib' 'gcc-libs' 'hicolor-icon-theme')
-optdepends=('xdg-utils: open links from the interface')
+depends=('alsa-lib' 'fontconfig' 'gcc-libs' 'hicolor-icon-theme' 'libglvnd' 'libx11' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'wayland')
+optdepends=('xdg-utils: open links from the interface'
+            'limesuite: LimeSDR tuners')
 provides=('waveshark')
 conflicts=('waveshark')
 options=('!debug' '!strip')
