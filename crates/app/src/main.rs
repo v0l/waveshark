@@ -1893,6 +1893,12 @@ mod tests {
             check_gains(&ask("lna", 50.0), &stages),
             Err("lna takes 0 to 40 dB, not 50".to_string())
         );
+        let rtlsdr = [stage("tuner", 49.6)];
+        assert_eq!(check_gains(&ask("tuner", 30.0), &rtlsdr), Ok(()));
+        assert_eq!(
+            check_gains(&ask("lna", 32.0), &rtlsdr),
+            Err("no lna stage on this radio, it has tuner".to_string())
+        );
     }
 
     #[test]

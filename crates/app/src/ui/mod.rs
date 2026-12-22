@@ -1204,9 +1204,6 @@ impl App {
         self.settings.edit(|s| s.capture_arm = arm);
     }
 
-    /// Ask one stage for a gain, or `tuner` for a total distributed across
-    /// whatever stages the radio has. Applied once the device reports its
-    /// controls, the same way a saved setting is.
     pub fn set_gain(&mut self, stage: &str, mode: common::GainMode) {
         self.radio_settings.set_gain(stage, mode);
         self.radio_dirty = true;
