@@ -743,12 +743,14 @@ struct Scan {
     gps: Option<gps::Transport>,
     location: Option<(f64, f64)>,
     ha: Option<nodes::Publish>,
+    gains: Vec<(String, common::GainMode)>,
     dc_on: bool,
     print: bool,
 }
 
 fn scan(options: Scan) {
-    let Scan { mhz, span_khz, want, packet_log, survey, gps, location, ha, dc_on, print } = options;
+    let Scan { mhz, span_khz, want, packet_log, survey, gps, location, ha, gains, dc_on, print } =
+        options;
     use common::{Hz, Sps};
     eprintln!("listing radios");
     let all = devices::list();
@@ -774,6 +776,9 @@ fn scan(options: Scan) {
         1024,
         || {},
     );
+    for (stage, mode) in gains {
+        r.send(radio::Cmd::GainStage(stage, mode));
+    }
     r.send(radio::Cmd::DcBlock(dc_on));
     r.send(radio::Cmd::Decode(true));
     if let Some((lat, lon)) = location {
@@ -800,10 +805,16 @@ fn scan(options: Scan) {
     }
     let start = common::time::Instant::now();
     let mut n = 0u64;
+    let mut gain_shown = String::new();
     loop {
         // The spectrum frames are for a window; drained so the radio thread
         // never waits on a display that is not there.
         while r.frames.try_recv().is_ok() {}
+        let gain = gain_line(&r.status.radio().stages);
+        if !gain.is_empty() && gain != gain_shown {
+            eprintln!("gain {gain}");
+            gain_shown = gain;
+        }
         match r.decodes.recv_timeout(common::time::Duration::from_millis(500)) {
             Ok(recs) => {
                 for rec in recs {
@@ -1075,6 +1086,41 @@ impl std::str::FromStr for ServeTuner {
     }
 }
 
+fn parse_gain_stage(s: &str) -> Result<(String, f32), String> {
+    let (name, db) = s.split_once('=').ok_or("expected STAGE=DB, as lna=32")?;
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("the stage has no name".into());
+    }
+    let db: f32 = db.trim().parse().map_err(|_| format!("{:?} is not a gain in dB", db.trim()))?;
+    if !db.is_finite() {
+        return Err("the gain is not a number".into());
+    }
+    Ok((name.to_lowercase(), db))
+}
+
+fn gain_line(stages: &[(common::GainStage, common::GainMode)]) -> String {
+    stages
+        .iter()
+        .map(|(stage, mode)| match mode {
+            common::GainMode::Auto => format!("{} auto", stage.name),
+            common::GainMode::Manual(db) => format!("{} {db} dB", stage.name),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn gain_requests(
+    rf_gain: Option<f32>,
+    stages: &[(String, f32)],
+) -> Vec<(String, common::GainMode)> {
+    rf_gain
+        .map(|db| ("tuner".to_string(), common::GainMode::Manual(db)))
+        .into_iter()
+        .chain(stages.iter().map(|(name, db)| (name.clone(), common::GainMode::Manual(*db))))
+        .collect()
+}
+
 /// `2.4M`, `2400k` or `2400000`, all of which mean the same rate.
 fn parse_rate(s: &str) -> Result<f64, String> {
     sources::parse_si(s.trim())
@@ -1116,6 +1162,11 @@ struct Args {
     /// Total tuner gain in dB, distributed across the radio's stages
     #[arg(long, value_name = "DB")]
     rf_gain: Option<f32>,
+
+    /// One gain stage by the name the radio gives it, after `--rf-gain`:
+    /// `amp=14`, `lna=32`, `vga=30` on a HackRF. Repeat it for each stage
+    #[arg(long, value_name = "STAGE=DB", value_parser = parse_gain_stage)]
+    gain_stage: Vec<(String, f32)>,
 
     /// Offer a network tuner as a radio, as host, host:port, or
     /// rtl_tcp://, spyserver:// or kiwisdr://host:port. Repeatable, and added
@@ -1595,6 +1646,7 @@ fn run(args: Args) -> eframe::Result<()> {
                     args.ha_spaces.clone().unwrap_or_else(|| session::DEFAULT_HA_SPACES.into());
                 p
             }),
+            gains: gain_requests(args.rf_gain, &args.gain_stage),
             dc_on: !args.no_dc,
             print: args.print_log,
         });
@@ -1639,8 +1691,8 @@ fn run(args: Args) -> eframe::Result<()> {
         large,
         Box::new(move |cc| {
             let mut app = ui::App::new(cc, args.device.as_deref());
-            if let Some(db) = args.rf_gain {
-                app.set_rf_gain(db);
+            for (stage, mode) in gain_requests(args.rf_gain, &args.gain_stage) {
+                app.set_gain(&stage, mode);
             }
             if let Some(khz) = args.span {
                 app.set_span(khz * 1e3);
@@ -1781,6 +1833,28 @@ fn run(args: Args) -> eframe::Result<()> {
 mod tests {
     use super::*;
     use std::str::FromStr;
+
+    #[test]
+    fn a_gain_stage_reads_name_and_db_and_follows_the_total() {
+        assert_eq!(parse_gain_stage("lna=32"), Ok(("lna".into(), 32.0)));
+        assert_eq!(parse_gain_stage(" AMP = 14 "), Ok(("amp".into(), 14.0)));
+        assert!(parse_gain_stage("lna").is_err());
+        assert!(parse_gain_stage("=32").is_err());
+        assert!(parse_gain_stage("lna=loud").is_err());
+        assert!(parse_gain_stage("lna=NaN").is_err());
+
+        use common::GainMode::Manual;
+        let stages = [("amp".to_string(), 14.0), ("vga".to_string(), 30.0)];
+        assert_eq!(
+            gain_requests(Some(40.0), &stages),
+            vec![
+                ("tuner".to_string(), Manual(40.0)),
+                ("amp".to_string(), Manual(14.0)),
+                ("vga".to_string(), Manual(30.0)),
+            ]
+        );
+        assert_eq!(gain_requests(None, &[]), vec![]);
+    }
 
     /// What an operator types for a spare radio: which one, and optionally
     /// what to run it at and where to park it.
