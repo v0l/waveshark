@@ -37,15 +37,24 @@ pub struct RtlSdr {
     gains: Vec<f32>,
     streaming: Arc<AtomicBool>,
     tuner_gain: GainMode,
+    if_gains: Vec<(String, GainMode)>,
     switches: rtl::Switches,
     ppm: f64,
 }
 
-/// What this driver can drive. Offset tuning is an E4000 register write that
-/// `rtlsdr-usb` does not make, so it is not offered here however the dongle
-/// answers.
-const OFFERED: [rtl::Switch; 3] =
-    [rtl::Switch::RtlAgc, rtl::Switch::BiasTee, rtl::Switch::DirectSampling];
+const IF_STAGE_PREFIX: &str = "if";
+
+fn offered(dev: &usb::RtlSdr) -> Vec<rtl::Switch> {
+    let mut out = vec![rtl::Switch::RtlAgc, rtl::Switch::BiasTee, rtl::Switch::DirectSampling];
+    if dev.tuner() == usb::Tuner::E4000 {
+        out.push(rtl::Switch::OffsetTuning);
+    }
+    out
+}
+
+fn if_stage_number(name: &str) -> Option<u8> {
+    name.strip_prefix(IF_STAGE_PREFIX)?.parse().ok()
+}
 
 impl RtlSdr {
     pub fn open(index: u32) -> Result<Self> {
@@ -73,6 +82,34 @@ impl RtlSdr {
             format!("{} {}", dev.manufacturer(), dev.product()).trim().to_string()
         };
 
+        let mut gain_stages = vec![common::GainStage {
+            name: "tuner".to_string(),
+            label: "Tuner RF".to_string(),
+            range: *gains.first().unwrap()..=*gains.last().unwrap(),
+            values: gains.clone(),
+            step: 0.0,
+            auto: true,
+        }];
+        let mut if_gains = Vec::new();
+        for stage in dev.if_gain_stages() {
+            let values: Vec<f32> = stage.tenths.iter().map(|t| *t as f32 / 10.0).collect();
+            let name = format!("{IF_STAGE_PREFIX}{}", stage.number);
+            if_gains.push((name.clone(), GainMode::Manual(stage.default_tenths as f32 / 10.0)));
+            gain_stages.push(common::GainStage {
+                name,
+                label: format!("IF stage {}", stage.number),
+                range: values[0]..=values[values.len() - 1],
+                values,
+                step: 0.0,
+                auto: false,
+            });
+        }
+        tracing::info!(
+            tuner = tuner.name(),
+            stages = ?gain_stages.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+            "RTL-SDR gain stages from the device"
+        );
+
         let info = DeviceInfo {
             kind: DriverKind::RtlSdr,
             id: if serial.is_empty() { "rtlsdr".into() } else { serial },
@@ -81,16 +118,7 @@ impl RtlSdr {
             ranges: tuner.ranges(),
             rates: rtl::RATES.to_vec(),
             rate_range: rtl::RATE_RANGE,
-            gain_stages: vec![common::GainStage {
-                name: "tuner".to_string(),
-                label: "Tuner RF".to_string(),
-                range: *gains.first().unwrap()..=*gains.last().unwrap(),
-                // The tuner accepts these exact values and nothing between
-                // them, so the control should offer exactly these.
-                values: gains.clone(),
-                step: 0.0,
-                auto: true,
-            }],
+            gain_stages,
             native_format: SampleFormat::Cu8,
             tunable: true,
             centre_spur: true,
@@ -106,6 +134,7 @@ impl RtlSdr {
             gains,
             streaming: Arc::new(AtomicBool::new(false)),
             tuner_gain: GainMode::Manual(0.0),
+            if_gains,
             switches: rtl::Switches::default(),
             ppm: 0.0,
         };
@@ -133,6 +162,12 @@ impl RtlSdr {
     pub fn set_bias_tee(&mut self, on: bool) -> Result<()> {
         self.dev.set_bias_tee(on).map_err(map_err)?;
         self.switches.set(rtl::Switch::BiasTee, on);
+        Ok(())
+    }
+
+    pub fn set_offset_tuning(&mut self, on: bool) -> Result<()> {
+        self.dev.set_offset_tuning(on).map_err(map_err)?;
+        self.switches.set(rtl::Switch::OffsetTuning, on);
         Ok(())
     }
 
@@ -211,6 +246,19 @@ impl Device for RtlSdr {
     }
 
     fn set_gain(&mut self, stage: &str, mode: GainMode) -> Result<()> {
+        if let Some(number) = if_stage_number(stage) {
+            let Some(slot) = self.if_gains.iter_mut().find(|(n, _)| n == stage) else {
+                return Err(Error::other(format!("no gain stage named {stage:?}")));
+            };
+            let GainMode::Manual(db) = mode else {
+                return Err(Error::other(format!("{stage} has no automatic mode")));
+            };
+            let values = &self.info.gain_stages.iter().find(|s| s.name == stage).unwrap().values;
+            let tenths = (nearest_gain(values, db) * 10.0).round() as i32;
+            self.dev.set_if_gain(number, tenths).map_err(map_err)?;
+            slot.1 = GainMode::Manual(tenths as f32 / 10.0);
+            return Ok(());
+        }
         if stage != "tuner" {
             return Err(Error::other(format!("no gain stage named {stage:?}")));
         }
@@ -225,21 +273,22 @@ impl Device for RtlSdr {
     }
 
     fn gains(&self) -> Vec<(String, GainMode)> {
-        vec![("tuner".to_string(), self.tuner_gain)]
+        let mut out = vec![("tuner".to_string(), self.tuner_gain)];
+        out.extend(self.if_gains.iter().cloned());
+        out
     }
 
     fn toggles(&self) -> Vec<common::Toggle> {
-        self.switches.toggles(&OFFERED)
+        self.switches.toggles(&offered(&self.dev))
     }
 
     fn set_toggle(&mut self, name: &str, on: bool) -> Result<()> {
-        match rtl::Switch::from_name(name).filter(|s| OFFERED.contains(s)) {
+        match rtl::Switch::from_name(name).filter(|s| offered(&self.dev).contains(s)) {
             Some(rtl::Switch::RtlAgc) => self.set_rtl_agc(on),
             Some(rtl::Switch::BiasTee) => self.set_bias_tee(on),
             Some(rtl::Switch::DirectSampling) => self.set_direct_sampling(on),
-            Some(rtl::Switch::OffsetTuning) | None => {
-                Err(Error::other(format!("no setting named {name:?}")))
-            }
+            Some(rtl::Switch::OffsetTuning) => self.set_offset_tuning(on),
+            None => Err(Error::other(format!("no setting named {name:?}"))),
         }
     }
 

@@ -7,12 +7,14 @@
 //! Controls stay usable while a [`rtl2832::Reader`] runs, as with librtlsdr:
 //! register writes go to endpoint 0 and samples come off the bulk endpoint.
 
+mod e4k;
 mod error;
 mod gains;
 mod r82xx;
 mod rtl2832;
 mod transport;
 
+pub use e4k::{IF_STAGES, IfStage};
 pub use error::{Error, Result};
 pub use r82xx::{Board, Chip};
 pub use rtl2832::{DEF_RTL_XTAL, DirectSampling, Enumerated, Reader, RtlSdr, Tuner, USB_IDS};

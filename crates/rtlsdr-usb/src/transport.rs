@@ -37,6 +37,21 @@ pub mod sys_reg {
 /// The I2C address of the EEPROM holding the dongle's strings and flags
 pub const EEPROM_ADDR: u8 = 0xa0;
 
+pub trait I2cBus {
+    fn i2c_write(&self, i2c_addr: u8, data: &[u8]) -> Result<()>;
+    fn i2c_read(&self, i2c_addr: u8, len: u16) -> Result<Vec<u8>>;
+}
+
+impl I2cBus for Transport {
+    fn i2c_write(&self, i2c_addr: u8, data: &[u8]) -> Result<()> {
+        Transport::i2c_write(self, i2c_addr, data)
+    }
+
+    fn i2c_read(&self, i2c_addr: u8, len: u16) -> Result<Vec<u8>> {
+        Transport::i2c_read(self, i2c_addr, len)
+    }
+}
+
 /// Control endpoint of one open dongle
 #[derive(Clone)]
 pub struct Transport {

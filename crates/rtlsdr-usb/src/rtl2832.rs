@@ -5,6 +5,7 @@
 //! from the tables below. Sample streaming is a bulk endpoint queue driven on
 //! its own thread, and the control side stays open while it runs.
 
+use crate::e4k::{self, E4k};
 use crate::error::{Error, Result};
 use crate::gains;
 use crate::r82xx::{self, Board, Chip, R82xx};
@@ -82,6 +83,23 @@ impl Tuner {
     pub fn gains(self) -> &'static [i32] {
         gains::for_code(self.code())
     }
+
+    pub fn driven(self) -> bool {
+        matches!(self, Self::E4000 | Self::R820t | Self::R828d)
+    }
+
+    pub fn unsupported_message(self) -> String {
+        match self {
+            Self::Unknown => {
+                "no tuner answered on the dongle's I2C bus; waveshark drives the R820T, R828D and E4000"
+                    .to_string()
+            }
+            other => format!(
+                "the {} tuner was found but waveshark has no driver for it; it drives the R820T, R828D and E4000",
+                other.name()
+            ),
+        }
+    }
 }
 
 /// One dongle visible on the bus
@@ -141,6 +159,9 @@ fn port_path(d: &usbio::DeviceInfo) -> String {
 struct State {
     tuner: Tuner,
     r82xx: Option<R82xx>,
+    e4k: Option<E4k>,
+    offs_freq: u32,
+    bandwidth: u32,
     /// Tuner reference the ppm correction applies to
     tun_xtal: u32,
     rate: u32,
@@ -229,6 +250,9 @@ impl RtlSdr {
             state: Mutex::new(State {
                 tuner: Tuner::Unknown,
                 r82xx: None,
+                e4k: None,
+                offs_freq: 0,
+                bandwidth: 0,
                 tun_xtal: DEF_RTL_XTAL,
                 rate: 0,
                 freq: 0,
@@ -365,11 +389,11 @@ impl RtlSdr {
 
         t.set_i2c_repeater(true)?;
         let tuner = {
-            let e4k = t.i2c_read_reg(0x14, 0x02);
+            let e4k = t.i2c_read_reg(e4k::I2C_ADDR, e4k::CHECK_ADDR);
             let fc0013 = t.i2c_read_reg(0xc0, 0x00);
             let r820t = t.i2c_read_reg(r82xx::R820T_I2C_ADDR, r82xx::CHECK_ADDR);
             let r828d = t.i2c_read_reg(r82xx::R828D_I2C_ADDR, r82xx::CHECK_ADDR);
-            if e4k == 0x40 {
+            if e4k == e4k::CHECK_VAL {
                 Tuner::E4000
             } else if fc0013 == 0xa3 {
                 Tuner::Fc0013
@@ -424,16 +448,26 @@ impl RtlSdr {
                 r.init(t)?;
                 st.r82xx = Some(r);
             }
-            _ => {
+            Tuner::E4000 => {
+                let mut e = E4k::new(self.xtal(st));
+                e.init(t)?;
+                st.e4k = Some(e);
+            }
+            Tuner::Unknown | Tuner::Fc0012 | Tuner::Fc0013 | Tuner::Fc2580 => {
                 t.set_i2c_repeater(false)?;
-                return Err(Error::Unsupported(format!(
-                    "tuner {} is not driven by this driver; librtlsdr still covers it",
-                    st.tuner.name()
-                )));
+                let message = st.tuner.unsupported_message();
+                tracing::warn!(tuner = st.tuner.name(), "{message}");
+                return Err(Error::Unsupported(message));
             }
         }
 
         t.set_i2c_repeater(false)?;
+        tracing::info!(
+            tuner = st.tuner.name(),
+            gain_steps = st.tuner.gains().len(),
+            if_stages = if st.e4k.is_some() { e4k::IF_STAGES.len() } else { 0 },
+            "RTL2832U tuner driven"
+        );
 
         if st.force_bt {
             self.set_bias_tee_inner(st, true)?;
@@ -459,11 +493,95 @@ impl RtlSdr {
             return Err(Error::Unsupported("no usable tuner".into()));
         }
         self.t.set_i2c_repeater(true)?;
-        let r = match &mut st.r82xx {
-            Some(r) => r.set_gain(&self.t, manual, tenths),
-            None => Ok(()),
+        let s = &mut *st;
+        let r = match (&mut s.r82xx, &s.e4k) {
+            (Some(r), _) => r.set_gain(&self.t, manual, tenths),
+            (None, Some(e)) => e
+                .enable_manual_gain(&self.t, manual)
+                .and_then(|()| if manual { e.set_gain(&self.t, tenths) } else { Ok(()) }),
+            (None, None) => Ok(()),
         };
         self.t.set_i2c_repeater(false)?;
+        if r.is_ok() {
+            tracing::info!(tuner = st.tuner.name(), manual, tenths, "tuner gain set");
+        }
+        r
+    }
+
+    pub fn if_gain_stages(&self) -> &'static [e4k::IfStage] {
+        if self.tuner() == Tuner::E4000 { &e4k::IF_STAGES } else { &[] }
+    }
+
+    pub fn set_if_gain(&self, stage: u8, tenths: i32) -> Result<()> {
+        let st = self.state.lock().unwrap();
+        let Some(e) = &st.e4k else {
+            return Err(Error::Unsupported(format!(
+                "the {} tuner has no separate IF gain stages",
+                st.tuner.name()
+            )));
+        };
+        self.t.set_i2c_repeater(true)?;
+        let r = e.set_if_gain(&self.t, stage, tenths);
+        self.t.set_i2c_repeater(false)?;
+        if r.is_ok() {
+            tracing::info!(stage, tenths, "E4000 IF gain stage set");
+        }
+        r
+    }
+
+    pub fn offset_tuning(&self) -> bool {
+        self.state.lock().unwrap().offs_freq != 0
+    }
+
+    pub fn set_offset_tuning(&self, on: bool) -> Result<()> {
+        let mut st = self.state.lock().unwrap();
+        if st.e4k.is_none() {
+            return Err(Error::Unsupported(format!(
+                "the {} tuner has no offset tuning",
+                st.tuner.name()
+            )));
+        }
+        if st.direct_sampling != DirectSampling::Off {
+            return Err(Error::Unsupported("offset tuning is off while direct sampling".into()));
+        }
+        st.offs_freq = if on { e4k::offset_tuning_if(st.rate) } else { 0 };
+        self.set_if_freq(st.offs_freq, self.xtal(&st))?;
+        self.apply_e4k_bandwidth(&st)?;
+        let (freq, offs) = (st.freq, st.offs_freq);
+        drop(st);
+        if freq > offs {
+            self.set_frequency(freq)?;
+        }
+        Ok(())
+    }
+
+    pub fn set_tuner_bandwidth(&self, bw: u32) -> Result<()> {
+        let mut st = self.state.lock().unwrap();
+        if st.e4k.is_none() {
+            return Err(Error::Unsupported(format!(
+                "the {} tuner takes its bandwidth from the sample rate",
+                st.tuner.name()
+            )));
+        }
+        st.bandwidth = bw;
+        self.apply_e4k_bandwidth(&st)
+    }
+
+    fn apply_e4k_bandwidth(&self, st: &State) -> Result<()> {
+        let Some(e) = &st.e4k else { return Ok(()) };
+        let bw = if st.offs_freq != 0 {
+            2 * st.offs_freq
+        } else if st.bandwidth > 0 {
+            st.bandwidth
+        } else {
+            st.rate
+        };
+        self.t.set_i2c_repeater(true)?;
+        let r = e.set_bandwidth(&self.t, bw);
+        self.t.set_i2c_repeater(false)?;
+        if r.is_ok() {
+            tracing::info!(bandwidth = bw, "E4000 IF filters set");
+        }
         r
     }
 
@@ -492,9 +610,12 @@ impl RtlSdr {
                 self.enter_direct_sampling(&mut st, DirectSampling::Off)?;
             }
             self.t.set_i2c_repeater(true)?;
-            let r = match &mut st.r82xx {
-                Some(r) => r.set_freq(&self.t, freq),
-                None => Err(Error::Unsupported("no usable tuner".into())),
+            let target = freq.saturating_sub(st.offs_freq);
+            let s = &mut *st;
+            let r = match (&mut s.r82xx, &mut s.e4k) {
+                (Some(r), _) => r.set_freq(&self.t, freq),
+                (None, Some(e)) => e.set_freq(&self.t, target),
+                (None, None) => Err(Error::Unsupported("no usable tuner".into())),
             };
             self.t.set_i2c_repeater(false)?;
             r?;
@@ -518,6 +639,9 @@ impl RtlSdr {
         let new_xtal = self.xtal(&st);
         if let Some(r) = &mut st.r82xx {
             r.set_xtal(new_xtal);
+        }
+        if let Some(e) = &mut st.e4k {
+            e.set_xtal(new_xtal);
         }
         if st.freq > 0 {
             let freq = st.freq;
@@ -554,6 +678,13 @@ impl RtlSdr {
             self.t.set_i2c_repeater(false)?;
             let int_freq = bw?;
             self.set_if_freq(int_freq, xtal)?;
+        }
+        if st.e4k.is_some() {
+            if st.offs_freq != 0 {
+                st.offs_freq = e4k::offset_tuning_if(st.rate);
+                self.set_if_freq(st.offs_freq, xtal)?;
+            }
+            self.apply_e4k_bandwidth(&st)?;
         }
 
         let t = &self.t;
@@ -627,9 +758,14 @@ impl RtlSdr {
         if on == DirectSampling::Off {
             // Waking the tuner back up
             self.t.set_i2c_repeater(true)?;
-            let r = match &mut st.r82xx {
-                Some(r) => r.init(&self.t),
-                None => Ok(()),
+            let xtal = self.xtal(st);
+            let r = match (&mut st.r82xx, &mut st.e4k) {
+                (Some(r), _) => r.init(&self.t),
+                (None, Some(e)) => {
+                    e.set_xtal(xtal);
+                    e.init(&self.t)
+                }
+                (None, None) => Ok(()),
             };
             self.t.set_i2c_repeater(false)?;
             r?;
@@ -637,15 +773,21 @@ impl RtlSdr {
                 self.set_if_freq(r82xx::IF_FREQ, self.xtal(st))?;
                 self.t.demod_write_reg(1, 0x15, 0x01, 1)?;
             }
+            if st.tuner == Tuner::E4000 {
+                self.set_if_freq(st.offs_freq, xtal)?;
+                self.t.demod_write_reg(0, 0x08, 0xcd, 1)?;
+                self.t.demod_write_reg(1, 0xb1, 0x1b, 1)?;
+            }
             self.t.demod_write_reg(0, 0x06, 0x80, 1)?;
             st.direct_sampling = DirectSampling::Off;
             return Ok(());
         }
 
         self.t.set_i2c_repeater(true)?;
-        let r = match &mut st.r82xx {
-            Some(r) => r.standby(&self.t),
-            None => Ok(()),
+        let r = match (&mut st.r82xx, &st.e4k) {
+            (Some(r), _) => r.standby(&self.t),
+            (None, Some(e)) => e.standby(&self.t),
+            (None, None) => Ok(()),
         };
         self.t.set_i2c_repeater(false)?;
         r?;

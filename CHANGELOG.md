@@ -11,6 +11,7 @@ the code is in the commit log.
 
 ### Added
 
+- E4000 tuner on the NESDR SMArTee XTR and other E4000 dongles, with IF gain stages and offset tuning.
 - Remote ID spoofing alerts on Bluetooth aircraft that jump farther than F3411 can fly or clone another's serial.
 
 ## [0.5.6] - 2026-12-16

@@ -13,6 +13,10 @@ tracing.workspace = true
 [dev-dependencies]
 dsp.workspace = true
 audio.workspace = true
+tracing-subscriber.workspace = true
+
+[[example]]
+name = "tuner"
 
 [[example]]
 name = "scan"

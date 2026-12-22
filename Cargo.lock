@@ -6455,6 +6455,7 @@ dependencies = [
  "dsp",
  "rtlsdr-usb",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
