@@ -776,7 +776,7 @@ fn scan(options: Scan) {
         1024,
         || {},
     );
-    for (stage, mode) in gains {
+    for (stage, mode) in gains.clone() {
         r.send(radio::Cmd::GainStage(stage, mode));
     }
     r.send(radio::Cmd::DcBlock(dc_on));
@@ -805,6 +805,7 @@ fn scan(options: Scan) {
     }
     let start = common::time::Instant::now();
     let mut n = 0u64;
+    let requested = gains.clone();
     let mut gain_shown = String::new();
     loop {
         // The spectrum frames are for a window; drained so the radio thread
@@ -812,6 +813,12 @@ fn scan(options: Scan) {
         while r.frames.try_recv().is_ok() {}
         let gain = gain_line(&r.status.radio().stages);
         if !gain.is_empty() && gain != gain_shown {
+            if gain_shown.is_empty() {
+                if let Err(e) = check_gains(&requested, &r.status.radio().stages) {
+                    eprintln!("gain: {e}");
+                    break;
+                }
+            }
             eprintln!("gain {gain}");
             gain_shown = gain;
         }
@@ -1096,7 +1103,31 @@ fn parse_gain_stage(s: &str) -> Result<(String, f32), String> {
     if !db.is_finite() {
         return Err("the gain is not a number".into());
     }
-    Ok((name.to_lowercase(), db))
+    Ok((name.to_string(), db))
+}
+
+fn check_gains(
+    requests: &[(String, common::GainMode)],
+    stages: &[(common::GainStage, common::GainMode)],
+) -> Result<(), String> {
+    for (name, mode) in requests {
+        let common::GainMode::Manual(db) = mode else { continue };
+        if name == "tuner" {
+            continue;
+        }
+        let Some((stage, _)) = stages.iter().find(|(s, _)| s.name == *name) else {
+            let known: Vec<&str> = stages.iter().map(|(s, _)| s.name.as_str()).collect();
+            return Err(format!("no {name} stage on this radio, it has {}", known.join(", ")));
+        };
+        if !stage.range.contains(db) {
+            return Err(format!(
+                "{name} takes {} to {} dB, not {db}",
+                stage.range.start(),
+                stage.range.end()
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn gain_line(stages: &[(common::GainStage, common::GainMode)]) -> String {
@@ -1835,9 +1866,39 @@ mod tests {
     use std::str::FromStr;
 
     #[test]
+    fn a_gain_stage_the_radio_lacks_or_out_of_range_is_refused_with_what_it_has() {
+        use common::{GainMode::Manual, GainStage};
+        let stage = |name: &str, hi: f32| {
+            (
+                GainStage {
+                    name: name.into(),
+                    label: String::new(),
+                    range: 0.0..=hi,
+                    values: vec![],
+                    step: 0.0,
+                    auto: false,
+                },
+                Manual(0.0),
+            )
+        };
+        let stages = [stage("lna", 40.0), stage("vga", 62.0)];
+        let ask = |n: &str, db: f32| vec![(n.to_string(), Manual(db))];
+        assert_eq!(check_gains(&ask("lna", 32.0), &stages), Ok(()));
+        assert_eq!(check_gains(&ask("tuner", 90.0), &stages), Ok(()));
+        assert_eq!(
+            check_gains(&ask("amp", 14.0), &stages),
+            Err("no amp stage on this radio, it has lna, vga".to_string())
+        );
+        assert_eq!(
+            check_gains(&ask("lna", 50.0), &stages),
+            Err("lna takes 0 to 40 dB, not 50".to_string())
+        );
+    }
+
+    #[test]
     fn a_gain_stage_reads_name_and_db_and_follows_the_total() {
         assert_eq!(parse_gain_stage("lna=32"), Ok(("lna".into(), 32.0)));
-        assert_eq!(parse_gain_stage(" AMP = 14 "), Ok(("amp".into(), 14.0)));
+        assert_eq!(parse_gain_stage(" amp = 14 "), Ok(("amp".into(), 14.0)));
         assert!(parse_gain_stage("lna").is_err());
         assert!(parse_gain_stage("=32").is_err());
         assert!(parse_gain_stage("lna=loud").is_err());
