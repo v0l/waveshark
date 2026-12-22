@@ -28,7 +28,9 @@ fn frames() -> Option<Vec<common::packet::Packet>> {
     }
     let bytes = std::fs::read(&p).ok()?;
     let iq: Vec<C32> = bytes
-        .as_chunks::<2>().0.iter()
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| C32::new(c[0] as i8 as f32 / 128.0, c[1] as i8 as f32 / 128.0))
         .collect();
     let spec = PortSpec { spec: StreamSpec::iq(RATE, Hz(CENTER)), latency: 0 };

@@ -20,8 +20,12 @@ fn read(placed_hz: Option<f64>) -> Option<Read> {
         return None;
     };
     let level = |a: u8, b: u8| f32::from(i16::from_le_bytes([a, b])) / 32768.0;
-    let iq: Vec<C32> =
-        bytes.as_chunks::<4>().0.iter().map(|c| C32::new(level(c[0], c[1]), level(c[2], c[3]))).collect();
+    let iq: Vec<C32> = bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| C32::new(level(c[0], c[1]), level(c[2], c[3])))
+        .collect();
     let spec = PortSpec { spec: StreamSpec::iq(RATE, Hz(CENTER)), latency: 0 };
     let mut node = nodes::lte_nodes::LteNode::new(placed_hz);
     node.negotiate(&spec).expect("the carrier inside the span");
@@ -114,7 +118,9 @@ fn scan_madrid() -> Option<Vec<common::packet::Packet>> {
         return None;
     };
     let iq: Vec<C32> = bytes
-        .as_chunks::<2>().0.iter()
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| C32::new(c[0] as i8 as f32 / 128.0, c[1] as i8 as f32 / 128.0))
         .collect();
     let spec = PortSpec { spec: StreamSpec::iq(30.72e6, Hz(806_000_000)), latency: 0 };

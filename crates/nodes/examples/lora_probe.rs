@@ -15,7 +15,9 @@ fn main() {
     let (s0, s1) = ((t0 * rate) as usize, (t1 * rate) as usize);
     let mut ph = 0.0f64;
     let iq: Vec<C32> = bytes[2 * s0..2 * s1]
-        .as_chunks::<2>().0.iter()
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| {
             let x = C32::new((c[0] as f32 - 127.5) / 127.5, (c[1] as f32 - 127.5) / 127.5);
             ph -= std::f64::consts::TAU * off / rate;

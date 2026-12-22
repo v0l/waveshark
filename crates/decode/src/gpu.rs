@@ -745,7 +745,8 @@ mod tests {
 
     #[test]
     fn a_lost_device_is_an_error_and_not_a_panic() {
-        let lost = guarded::<Option<u32>>(|| panic!("Error in Device::poll: Parent device is lost"));
+        let lost =
+            guarded::<Option<u32>>(|| panic!("Error in Device::poll: Parent device is lost"));
         assert_eq!(lost, Err(DeviceLost));
         assert_eq!(guarded(|| Ok(Some(7u32))), Ok(Some(7)));
     }

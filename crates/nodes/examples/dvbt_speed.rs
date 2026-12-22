@@ -4,7 +4,9 @@ use decode::dvbt::DvbtReceiver;
 fn main() {
     let raw = std::fs::read("testdata/dvbt_hd_429M_9142857.cs8").expect("fixture");
     let samples: Vec<C32> = raw
-        .as_chunks::<2>().0.iter()
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| C32::new(c[0] as i8 as f32 / 127.0, c[1] as i8 as f32 / 127.0))
         .collect();
     let air = samples.len() as f64 / (64e6 / 7.0);

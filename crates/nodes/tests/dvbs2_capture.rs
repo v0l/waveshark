@@ -13,7 +13,9 @@ fn samples(name: &str) -> Option<Vec<C32>> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata").join(name);
     let raw = std::fs::read(path).ok()?;
     Some(
-        raw.as_chunks::<2>().0.iter()
+        raw.as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| C32::new(c[0] as i8 as f32 / 127.0, c[1] as i8 as f32 / 127.0))
             .collect(),
     )

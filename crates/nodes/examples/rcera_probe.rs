@@ -630,7 +630,9 @@ fn median(xs: impl Iterator<Item = f64>) -> f64 {
 }
 
 fn hex(bits: &[u8], bytes: usize) -> String {
-    bits.as_chunks::<8>().0.iter()
+    bits.as_chunks::<8>()
+        .0
+        .iter()
         .take(bytes)
         .map(|c| format!("{:02x}", c.iter().fold(0u8, |a, &b| (a << 1) | b)))
         .collect::<Vec<_>>()

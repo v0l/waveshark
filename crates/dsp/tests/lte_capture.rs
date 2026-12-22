@@ -12,7 +12,13 @@ fn capture() -> Option<Vec<C32>> {
         return None;
     };
     let level = |a: u8, b: u8| f32::from(i16::from_le_bytes([a, b])) / 32768.0;
-    Some(raw.as_chunks::<4>().0.iter().map(|c| C32::new(level(c[0], c[1]), level(c[2], c[3]))).collect())
+    Some(
+        raw.as_chunks::<4>()
+            .0
+            .iter()
+            .map(|c| C32::new(level(c[0], c[1]), level(c[2], c[3])))
+            .collect(),
+    )
 }
 
 fn hear(iq: &[C32], channel_hz: f64) -> Vec<Heard> {

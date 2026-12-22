@@ -957,8 +957,10 @@ mod tests {
         // sample index can only land on a multiple of five, which is 416 ns of
         // quantising on a clock that counts in 83 ns. 51 of the 70 sit off the
         // sample grid, the rest being frames whose peak needed no moving.
-        let between =
-            frames.iter().filter(|(ts, _)| !(ts - clock::BEAST_REPORTS_AT).is_multiple_of(5)).count();
+        let between = frames
+            .iter()
+            .filter(|(ts, _)| !(ts - clock::BEAST_REPORTS_AT).is_multiple_of(5))
+            .count();
         assert_eq!(between, 54, "timestamps quantised to whole samples");
     }
 

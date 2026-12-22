@@ -39,7 +39,9 @@ fn main() {
             break;
         }
         let mut buf: Vec<common::C32> = raw
-            .as_chunks::<4>().0.iter()
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|b| {
                 let re = i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0;
                 let im = i16::from_le_bytes([b[2], b[3]]) as f32 / 32768.0;

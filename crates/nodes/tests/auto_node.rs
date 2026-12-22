@@ -368,7 +368,9 @@ fn auto_finds_dmr_in_a_real_capture() {
     let rate = 2_048_000.0;
     let center = Hz(433_450_000);
     let iq: Vec<C32> = raw
-        .as_chunks::<2>().0.iter()
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| C32::new((c[0] as f32 - 127.5) / 127.5, (c[1] as f32 - 127.5) / 127.5))
         .collect();
 

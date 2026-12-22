@@ -24,7 +24,9 @@ fn main() {
     let want = (want_s * rate) as usize;
     let samples: Vec<C32> = match format {
         common::SampleFormat::Cs16 => raw
-            .as_chunks::<4>().0.iter()
+            .as_chunks::<4>()
+            .0
+            .iter()
             .take(want)
             .map(|c| {
                 let i = i16::from_le_bytes([c[0], c[1]]) as f32 / 32_768.0;
@@ -33,7 +35,9 @@ fn main() {
             })
             .collect(),
         _ => raw
-            .as_chunks::<2>().0.iter()
+            .as_chunks::<2>()
+            .0
+            .iter()
             .take(want)
             .map(|c| C32::new(c[0] as i8 as f32 / 127.0, c[1] as i8 as f32 / 127.0))
             .collect(),

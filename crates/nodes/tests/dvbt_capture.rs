@@ -31,7 +31,9 @@ fn testdata(name: &str) -> std::path::PathBuf {
 fn samples() -> Option<Vec<C32>> {
     let raw = std::fs::read(testdata(FIXTURE)).ok()?;
     Some(
-        raw.as_chunks::<2>().0.iter()
+        raw.as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| C32::new(c[0] as i8 as f32 / 127.0, c[1] as i8 as f32 / 127.0))
             .collect(),
     )

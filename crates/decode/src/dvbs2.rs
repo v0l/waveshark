@@ -203,7 +203,8 @@ impl Fec {
         deinterleave(h, &frame.llr, &mut self.soft);
         let d = ldpc.decode(&self.soft, &mut self.work, ITERATIONS);
         ldpc.hard(&self.work, &mut self.hard);
-        let mut bytes: Vec<u8> = self.hard[..bch.n()].as_chunks::<8>().0.iter().map(|c| pack(c)).collect();
+        let mut bytes: Vec<u8> =
+            self.hard[..bch.n()].as_chunks::<8>().0.iter().map(|c| pack(c)).collect();
         if d.unsatisfied > NEARLY {
             return Outcome::LdpcFailed;
         }

@@ -11,7 +11,9 @@ fn main() {
     let rate: f64 = std::env::args().nth(2).map_or(40e6, |r| r.parse().expect("a rate"));
     let raw = std::fs::read(format!("testdata/{name}")).expect("fixture");
     let samples: Vec<C32> = raw
-        .as_chunks::<2>().0.iter()
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| C32::new(c[0] as i8 as f32 / 127.0, c[1] as i8 as f32 / 127.0))
         .collect();
     let air = samples.len() as f64 / rate;
@@ -95,7 +97,9 @@ fn main() {
         ldpc.hard(&work, &mut hard);
         words.push(
             hard[..bch.n()]
-                .as_chunks::<8>().0.iter()
+                .as_chunks::<8>()
+                .0
+                .iter()
                 .map(|b| b.iter().fold(0u8, |a, &x| (a << 1) | x))
                 .collect::<Vec<u8>>(),
         );

@@ -220,7 +220,9 @@ fn decode_as(bytes: &[u8], pcm_rate: f64, pcm_channels: usize) -> Result<Said, S
 /// Interleaved 16-bit samples, folded to mono.
 fn pcm16(data: &[u8], channels: usize) -> Vec<f32> {
     let channels = channels.max(1);
-    data.as_chunks::<2>().0.iter()
+    data.as_chunks::<2>()
+        .0
+        .iter()
         .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32_768.0)
         .collect::<Vec<f32>>()
         .chunks(channels)
@@ -230,7 +232,9 @@ fn pcm16(data: &[u8], channels: usize) -> Vec<f32> {
 
 fn pcm32f(data: &[u8], channels: usize) -> Vec<f32> {
     let channels = channels.max(1);
-    data.as_chunks::<4>().0.iter()
+    data.as_chunks::<4>()
+        .0
+        .iter()
         .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect::<Vec<f32>>()
         .chunks(channels)

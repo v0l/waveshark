@@ -724,8 +724,12 @@ fn sds_text(b: &[u8], at: &mut usize) -> Option<String> {
 fn gsm7(bits: &[u8]) -> String {
     const ALPHA: &str = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\u{1b}ÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
     let alpha: Vec<char> = ALPHA.chars().collect();
-    let octets: Vec<u8> =
-        bits.as_chunks::<8>().0.iter().map(|c| c.iter().fold(0u8, |a, v| a << 1 | (v & 1))).collect();
+    let octets: Vec<u8> = bits
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|c| c.iter().fold(0u8, |a, v| a << 1 | (v & 1)))
+        .collect();
     let mut out = String::new();
     let n = octets.len() * 8 / 7;
     for i in 0..n {

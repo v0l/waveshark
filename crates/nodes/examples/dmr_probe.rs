@@ -34,7 +34,9 @@ fn main() {
     let channel: f64 = a[4].parse().unwrap();
     let bytes = std::fs::read(&a[1]).unwrap();
     let iq: Vec<C32> = bytes
-        .as_chunks::<2>().0.iter()
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| C32::new((c[0] as f32 - 127.5) / 127.5, (c[1] as f32 - 127.5) / 127.5))
         .collect();
     run("full", &iq, rate, center, channel);

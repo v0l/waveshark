@@ -977,8 +977,7 @@ mod tests {
         let reg = crate::registry();
         for p in all() {
             let desc = reg.desc(p.id()).unwrap_or_else(|| panic!("{} has no stage", p.id()));
-            let produces =
-                matches!(p.outputs().first(), Some(PortKind::Packets));
+            let produces = matches!(p.outputs().first(), Some(PortKind::Packets));
             assert_eq!(desc.feeds_bus, produces, "{}", p.id());
         }
     }

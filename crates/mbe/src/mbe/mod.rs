@@ -141,7 +141,9 @@ impl ModelParameters {
         let mut rm0 = 0.0f32;
         let mut rm1 = 0.0f32;
 
-        for (l, &amplitude) in self.spectral_amplitudes.iter().enumerate().take(band_count + 1).skip(1) {
+        for (l, &amplitude) in
+            self.spectral_amplitudes.iter().enumerate().take(band_count + 1).skip(1)
+        {
             let amplitude_squared = amplitude * amplitude;
             rm0 += amplitude_squared;
             rm1 += amplitude_squared * (frequency * l as f64).cos() as f32;

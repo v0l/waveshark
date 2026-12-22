@@ -109,7 +109,9 @@ pub fn encode_block(bits: &[bool], coding: Coding) -> Vec<bool> {
 fn despread(symbols: &[f32], coding: Coding) -> Vec<f32> {
     match coding {
         Coding::S2 => symbols.to_vec(),
-        Coding::S8 => symbols.as_chunks::<4>().0.iter().map(|c| (c[0] + c[1] - c[2] - c[3]) / 4.0).collect(),
+        Coding::S8 => {
+            symbols.as_chunks::<4>().0.iter().map(|c| (c[0] + c[1] - c[2] - c[3]) / 4.0).collect()
+        }
     }
 }
 

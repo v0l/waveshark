@@ -12,7 +12,9 @@ fn main() {
     let uid = a.get(4).and_then(|s| nodes::elrs_nodes::parse_uid(s));
     let bytes = std::fs::read(&a[1]).unwrap();
     let mut iq: Vec<C32> = bytes
-        .as_chunks::<8>().0.iter()
+        .as_chunks::<8>()
+        .0
+        .iter()
         .map(|b| {
             C32::new(
                 f32::from_le_bytes(b[0..4].try_into().unwrap()),

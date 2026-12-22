@@ -9940,8 +9940,13 @@ vectors:
         let packets = stream.len() / 188;
         assert!(packets >= 900, "only {packets} packets came off the air");
         let first = (0..240u16).find(|n| stream[..188] == ts_packet(*n)).unwrap_or_else(|| {
-            let heads: Vec<String> =
-                stream.as_chunks::<188>().0.iter().take(6).map(|p| format!("{:02x?}", &p[..4])).collect();
+            let heads: Vec<String> = stream
+                .as_chunks::<188>()
+                .0
+                .iter()
+                .take(6)
+                .map(|p| format!("{:02x?}", &p[..4]))
+                .collect();
             panic!("not the file's: {heads:?}")
         });
         let wrong = stream
