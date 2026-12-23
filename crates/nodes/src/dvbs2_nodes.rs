@@ -38,6 +38,8 @@ struct Heard {
     faded: u64,
     offset_hz: f64,
     symbol_rate: Option<f64>,
+    blocks: u64,
+    framed: u64,
 }
 
 struct Front {
@@ -151,6 +153,7 @@ impl Front {
             faded: phy.faded(),
             offset_hz: self.offset_hz + phy.offset_hz(),
             symbol_rate: Some(phy.symbol_rate()),
+            ..Heard::default()
         }
     }
 }
@@ -160,6 +163,7 @@ struct Offloaded {
     results: crossbeam_channel::Receiver<(u64, Outcome)>,
     pending: BTreeMap<u64, Outcome>,
     next: u64,
+    sent: u64,
     heard: Arc<Mutex<Heard>>,
     dropped: u64,
     threads: Vec<common::thread::JoinHandle<()>>,
@@ -202,6 +206,7 @@ impl Offloaded {
             let mut front = Front::new(rate, shift, symbol_rate, within);
             let mut frames = Vec::new();
             let mut seq = 0u64;
+            let mut blocks = 0u64;
             while let Ok(block) = work.recv() {
                 frames.clear();
                 front.push(&block, &mut frames);
@@ -215,7 +220,9 @@ impl Offloaded {
                     }
                     seq += 1;
                 }
-                *mine.lock().unwrap_or_else(|e| e.into_inner()) = front.heard();
+                blocks += 1;
+                *mine.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Heard { blocks, framed: seq, ..front.heard() };
             }
         });
         threads.extend(phy.ok());
@@ -224,6 +231,7 @@ impl Offloaded {
             results,
             pending: BTreeMap::new(),
             next: 0,
+            sent: 0,
             heard,
             dropped: 0,
             threads,
@@ -232,8 +240,22 @@ impl Offloaded {
 
     fn push(&mut self, iq: &[C32]) {
         let Some(tx) = &self.iq else { return };
-        if crate::wait::send_within(tx, iq.to_vec(), WAIT).is_err() {
-            self.dropped += 1;
+        match crate::wait::send_within(tx, iq.to_vec(), WAIT) {
+            Ok(()) => self.sent += 1,
+            Err(_) => self.dropped += 1,
+        }
+    }
+
+    fn settle(&mut self) {
+        while self.heard().blocks < self.sent
+            && self.threads.last().is_some_and(|t| !t.is_finished())
+        {
+            std::thread::sleep(common::time::Duration::from_millis(1));
+        }
+        let framed = self.heard().framed;
+        while self.next + (self.pending.len() as u64) < framed {
+            let Ok((seq, o)) = self.results.recv() else { return };
+            self.pending.insert(seq, o);
         }
     }
 
@@ -344,6 +366,13 @@ impl Dvbs2Node {
 
     fn heard(&self) -> Heard {
         self.rx.as_ref().map(Offloaded::heard).unwrap_or_default()
+    }
+
+    pub fn settle(&mut self) {
+        if let Some(rx) = &mut self.rx {
+            rx.settle();
+        }
+        self.tv.settle();
     }
 
     pub fn flush(&mut self, out: &mut Vec<common::VideoFrame>) -> crate::broadcast::Tail {
@@ -769,6 +798,7 @@ mod tests {
             next: 0,
             heard: Arc::new(Mutex::new(Heard::default())),
             dropped: 0,
+            sent: 0,
             threads: Vec::new(),
         };
         let mut transport = Transport::default();

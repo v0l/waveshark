@@ -83,16 +83,13 @@ struct Heard {
     pictures: usize,
 }
 
-fn through_the_stage_in_real_time(iq: &[C32]) -> Heard {
+fn through_the_stage_in_lockstep(iq: &[C32]) -> Heard {
     let mut node = Dvbs2Node::new(CENTRE_HZ + OFFSET_HZ, None);
     let spec = PortSpec { spec: StreamSpec::iq(RATE, Hz(CENTRE_HZ as u64)), latency: 0 };
     node.negotiate(&[spec]).expect("a carrier in the span");
     let mut heard = Heard { sound: Vec::new(), flashes: Vec::new(), pictures: 0 };
     let mut events = Vec::new();
-    let start = common::time::Instant::now();
-    for (n, block) in iq.chunks(BLOCK).enumerate() {
-        let due = common::time::Duration::from_secs_f64(n as f64 * BLOCK as f64 / RATE);
-        std::thread::sleep(due.saturating_sub(start.elapsed()));
+    for block in iq.chunks(BLOCK) {
         let payload = Payload::Iq(block.to_vec());
         let mut out = [
             Payload::empty_of(PortKind::Bytes),
@@ -104,6 +101,7 @@ fn through_the_stage_in_real_time(iq: &[C32]) -> Heard {
         let mut ctx = NodeCtx::new(0, &ins, &tags, &mut events, &mut new_tags)
             .with_block_seconds(block.len() as f64 / RATE);
         Node::process(&mut node, &[&payload], &mut out, &mut ctx).expect("the stage runs");
+        node.settle();
         let at = heard.sound.len() as f64 / SOUND_HZ;
         for frame in out[1].as_video().unwrap_or(&[]) {
             heard.pictures += 1;
@@ -135,7 +133,7 @@ fn beeps(sound: &[f32]) -> Vec<f64> {
 #[test]
 fn a_flash_and_its_beep_leave_the_stage_together() {
     let iq = sync_card_on_air();
-    let heard = through_the_stage_in_real_time(&iq);
+    let heard = through_the_stage_in_lockstep(&iq);
     let beeps = beeps(&heard.sound);
     let lag: Vec<f64> = heard
         .flashes

@@ -404,6 +404,11 @@ impl Broadcast {
         self.follow_video();
     }
 
+    pub fn settle(&mut self) {
+        #[cfg(feature = "ffmpeg")]
+        self.media.settle();
+    }
+
     #[cfg_attr(not(feature = "ffmpeg"), allow(unused_variables))]
     pub fn play(&mut self, block_s: f64, video: &mut Payload, sound: &mut Payload) {
         #[cfg(feature = "ffmpeg")]

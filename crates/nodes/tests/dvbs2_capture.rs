@@ -190,7 +190,7 @@ fn pictures_keep_coming_after_a_frame_of_the_multiplex_is_lost() {
                 continue;
             }
             media.push(&chunk.concat());
-            std::thread::sleep(common::time::Duration::from_micros(500));
+            media.settle();
             media.take(&mut out);
         }
         media.finish(&mut out);

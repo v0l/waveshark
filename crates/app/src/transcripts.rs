@@ -724,6 +724,32 @@ mod work {
         pub result: Result<bool>,
     }
 
+    struct Partials {
+        log: SharedLog,
+        left: HashMap<common::ConversationKey, Instant>,
+    }
+
+    impl Partials {
+        fn of(log: &SharedLog) -> Self {
+            Self { log: log.clone(), left: HashMap::new() }
+        }
+
+        fn read(&mut self, job: &Job) {
+            if !job.settled {
+                self.left.insert(job.key.clone(), job.at);
+            }
+        }
+    }
+
+    impl Drop for Partials {
+        fn drop(&mut self) {
+            let mut log = self.log.lock();
+            for (key, at) in &self.left {
+                log.settle(key, *at);
+            }
+        }
+    }
+
     pub(super) struct Worker {
         pub jobs: Sender<Job>,
         pub done: Receiver<Done>,
@@ -928,6 +954,7 @@ mod work {
             h.device = format!("{model} at {host}");
             h.present = true;
         }
+        let mut partials = Partials::of(&log);
         while let Ok(job) = jobs.recv() {
             let seconds = job.pcm.len() as f64 / job.rate.max(1.0);
             let wav =
@@ -964,18 +991,11 @@ mod work {
                 }
                 Err(e) => Err(common::Error::other(format!("{host}: {e}"))),
             };
+            partials.read(&job);
             if done
-                .send(Done {
-                    key: job.key.clone(),
-                    at: job.at,
-                    settled: job.settled,
-                    result: verdict,
-                })
+                .send(Done { key: job.key, at: job.at, settled: job.settled, result: verdict })
                 .is_err()
             {
-                if !job.settled {
-                    log.lock().settle(&job.key, job.at);
-                }
                 break;
             }
         }
@@ -1072,6 +1092,7 @@ mod work {
         // tell a model that reads nothing from audio that has nothing in it.
         let dump = std::env::var_os("WAVESHARK_DUMP_STT").map(std::path::PathBuf::from);
         let mut dumped = 0u32;
+        let mut partials = Partials::of(&log);
         while let Ok(job) = jobs.recv() {
             let seconds = job.pcm.len() as f64 / job.rate.max(1.0);
             if let Some(dir) = &dump {
@@ -1119,21 +1140,11 @@ mod work {
                 }
                 Err(e) => Err(common::Error::other(format!("{e}"))),
             };
+            partials.read(&job);
             if done
-                .send(Done {
-                    key: job.key.clone(),
-                    at: job.at,
-                    settled: job.settled,
-                    result: verdict,
-                })
+                .send(Done { key: job.key, at: job.at, settled: job.settled, result: verdict })
                 .is_err()
             {
-                // Nobody to tell: the node is gone. Whatever this window
-                // read is then the last word on that utterance, since
-                // nothing will ask for the rest of it.
-                if !job.settled {
-                    log.lock().settle(&job.key, job.at);
-                }
                 break;
             }
         }
@@ -1614,10 +1625,7 @@ mod tests {
         }
         // The model is on its own thread, so the answer arrives on a later
         // block the way it does in the receiver.
-        for _ in 0..600 {
-            if n.log().lock().latest(&key).is_some_and(|u| u.settled) {
-                break;
-            }
+        while !n.log().lock().latest(&key).is_some_and(|u| u.settled) {
             std::thread::sleep(common::time::Duration::from_millis(100));
             let mut out = Payload::Voice(Vec::new());
             let mut c = NodeCtx::new(0, &ins, &tags, &mut events, &mut new_tags);
@@ -1638,12 +1646,9 @@ mod tests {
     /// was a card saying the model had read the words and a transcript with
     /// no lines in it.
     #[cfg(feature = "stt")]
-    #[test]
-    fn a_reading_outlives_the_node_that_asked_for_it() {
+    fn a_node_with_a_reading_in_flight(log: &SharedLog) -> LiveTranscribeNode {
         let rate = 8_000.0;
         let pcm: Vec<f32> = vec![0.2; (rate * 3.0) as usize];
-        let _engine = fake_engine();
-        let log: SharedLog = Default::default();
         let mut n = LiveTranscribeNode::new().into_log(log.clone());
         // The model up first, so the read below is the model reading and
         // not the model loading.
@@ -1659,9 +1664,10 @@ mod tests {
             latency: 0,
         }];
         let block = (rate * 0.1) as usize;
-        let mut blocks: Vec<Vec<f32>> = pcm.chunks(block).map(|c| c.to_vec()).collect();
-        blocks.extend((0..20).map(|_| vec![0.0; block]));
-        for b in blocks {
+        for b in pcm.chunks(block).map(|c| c.to_vec()) {
+            if n.engine().busy {
+                break;
+            }
             let payload = Payload::Voice(vec![common::Voice {
                 system: crate::mix::fader::ANALOGUE,
                 channel_hz: 145_500_000.0,
@@ -1680,20 +1686,52 @@ mod tests {
             n.process(&payload, &mut out, &mut c).unwrap();
         }
         assert!(n.engine().busy, "nothing was asked for");
+        n
+    }
+
+    #[cfg(feature = "stt")]
+    fn in_flight_key() -> common::ConversationKey {
+        common::ConversationKey::new(crate::mix::fader::ANALOGUE, 145_500_000.0)
+            .to(Some("CH1".into()))
+    }
+
+    #[cfg(feature = "stt")]
+    fn drop_and_wait_for_the_worker(n: LiveTranscribeNode, log: &SharedLog) {
+        drop(n);
+        // The worker holds the transcript until it has finished what it was
+        // asked and gone.
+        while std::sync::Arc::strong_count(log) > 1 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[cfg(feature = "stt")]
+    #[test]
+    fn a_reading_answered_before_the_node_went_is_still_settled() {
+        let _engine = fake_engine();
+        let log: SharedLog = Default::default();
+        let n = a_node_with_a_reading_in_flight(&log);
+        while n.worker.as_ref().is_some_and(|w| w.done.is_empty()) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        drop_and_wait_for_the_worker(n, &log);
+        let u = log.lock().latest(&in_flight_key()).cloned().expect("nothing was read");
+        assert!(u.settled, "a partial nobody will replace is not a partial");
+    }
+
+    #[cfg(feature = "stt")]
+    #[test]
+    fn a_reading_outlives_the_node_that_asked_for_it() {
+        let _engine = fake_engine();
+        let log: SharedLog = Default::default();
+        let n = a_node_with_a_reading_in_flight(&log);
         // The rebuild: the node goes while the model still has the window.
         // What was asked for is the whole utterance so far; whether the node
         // would have asked for it again as settled is beside the point, since
         // it is not there to ask.
-        drop(n);
-        let key = common::ConversationKey::new(crate::mix::fader::ANALOGUE, 145_500_000.0)
-            .to(Some("CH1".into()));
-        for _ in 0..600 {
-            if log.lock().latest(&key).is_some() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        let u = log.lock().latest(&key).cloned().expect("the reading died with the node");
+        drop_and_wait_for_the_worker(n, &log);
+        let u =
+            log.lock().latest(&in_flight_key()).cloned().expect("the reading died with the node");
         // The first partial, since that is what was in flight: the node was
         // gone before it could ask for the rest, so this is the last word.
         assert!(u.text.to_lowercase().contains("fellow"), "read as {:?}", u.text);
