@@ -17,6 +17,7 @@ the code is in the commit log.
 ### Fixed
 
 - Macs without a microphone, such as a Mac mini, stopped the radio as it started.
+- `--headless` quit when a radio took more than half a second to open, and hid why one failed.
 
 ## [0.5.6] - 2026-12-16
 

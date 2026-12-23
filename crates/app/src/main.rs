@@ -747,6 +747,17 @@ struct Scan {
     print: bool,
 }
 
+#[derive(Default)]
+struct SeenRunning(bool);
+
+impl SeenRunning {
+    fn ended(&mut self, running: bool) -> bool {
+        let ended = self.0 && !running;
+        self.0 |= running;
+        ended
+    }
+}
+
 fn scan(options: Scan) {
     let Scan { mhz, span_khz, want, packet_log, survey, gps, location, ha, dc_on, print } = options;
     use common::{Hz, Sps};
@@ -800,6 +811,7 @@ fn scan(options: Scan) {
     }
     let start = common::time::Instant::now();
     let mut n = 0u64;
+    let mut seen_running = SeenRunning::default();
     loop {
         // The spectrum frames are for a window; drained so the radio thread
         // never waits on a display that is not there.
@@ -818,11 +830,16 @@ fn scan(options: Scan) {
                     eprintln!("radio: {e}");
                     break;
                 }
-                if !r.status.running.load(std::sync::atomic::Ordering::Relaxed) {
+                if seen_running.ended(r.status.running.load(std::sync::atomic::Ordering::Relaxed)) {
                     break;
                 }
             }
-            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
+            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => {
+                if let Some(e) = r.status.error.lock().clone() {
+                    eprintln!("radio: {e}");
+                }
+                break;
+            }
         }
     }
     eprintln!("{n} packets");
@@ -1781,6 +1798,13 @@ fn run(args: Args) -> eframe::Result<()> {
 mod tests {
     use super::*;
     use std::str::FromStr;
+
+    #[test]
+    fn a_radio_still_opening_after_half_a_second_has_not_ended() {
+        let mut seen = SeenRunning::default();
+        let polls = [false, false, true, true, false];
+        assert_eq!(polls.map(|running| seen.ended(running)), [false, false, false, false, true]);
+    }
 
     /// What an operator types for a spare radio: which one, and optionally
     /// what to run it at and where to park it.
