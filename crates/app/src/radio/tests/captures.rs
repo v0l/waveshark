@@ -335,12 +335,12 @@ fn a_radiosonde_is_found_and_tracked_through_the_receiver() {
         .iter()
         .filter_map(|r| decode::rs41::parse(r.bytes()).map(|f| i64::from(f.frame_no)))
         .collect();
-    assert_eq!(nums.len(), 28);
-    assert_eq!(nums[0], 3409, "{nums:?}");
+    assert_eq!(nums.len(), 30);
+    assert_eq!(nums[0], 3406, "{nums:?}");
     assert_eq!(*nums.last().unwrap(), 3441, "{nums:?}");
     assert!(nums.windows(2).all(|w| w[1] > w[0]), "out of order: {nums:?}");
-    // Once it has the channel it holds it: twenty in a row without a
-    // gap, through twenty transmitter silences of 466 ms each.
+    // Once it has the channel it holds it: twenty-two in a row without a
+    // gap, through twenty-two transmitter silences of 466 ms each.
     let run = nums
         .windows(2)
         .fold((1, 1), |(best, run), w| {
@@ -348,7 +348,7 @@ fn a_radiosonde_is_found_and_tracked_through_the_receiver() {
             (best.max(run), run)
         })
         .0;
-    assert_eq!(run, 20, "longest unbroken run in {nums:?}");
+    assert_eq!(run, 22, "longest unbroken run in {nums:?}");
 
     // And where it was: climbing through 10.3 km over Sussex, drifting
     // east, which is a 12 UTC Herstmonceux sounding an hour after launch.
@@ -383,9 +383,9 @@ fn a_radiosonde_is_found_and_tracked_through_the_receiver() {
     assert!((lon - 0.9226).abs() < 1e-3, "{lon}");
     // One point per frame read, and a balloon at 10 km in a westerly
     // drifting east across the whole of them.
-    assert_eq!(t.trail.len(), 28);
+    assert_eq!(t.trail.len(), 30);
     let east = t.trail.last().unwrap().1 - t.trail[0].1;
-    assert!((east - 0.0230).abs() < 1e-3, "drifted {east} degrees east");
+    assert!((east - 0.0254).abs() < 1e-3, "drifted {east} degrees east");
 
     // And its thermometer, which is what the balloon was sent up for.
     //

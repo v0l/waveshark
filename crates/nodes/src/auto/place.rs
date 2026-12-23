@@ -308,7 +308,10 @@ impl AutoNode {
                 end_sample: b.start_sample,
             });
         }
-        let (members, evidence) = found(b, spec, origin, &self.reg)?;
+        let (members, evidence) = match super::watch::is_kept_narrow(b.id) {
+            true => (channel_decoders(b, spec, origin, &self.reg), None),
+            false => found(b, spec, origin, &self.reg)?,
+        };
         Ok(Slot {
             id: b.id,
             center_hz: Hz(b.center_hz),
@@ -434,6 +437,27 @@ pub(super) fn found(
             Evidence::new(b.center_hz, b.signal_hz, b.snr_db, b.rate).starting_at(b.start_sample),
         );
     }
+    members.extend(channel_decoders(b, spec, origin, reg));
+    Ok((members, evidence))
+}
+
+pub(super) fn loses_decoder(hz: f64, narrow_hz: f64, wide_hz: f64, rate: f64) -> bool {
+    protocol::all().iter().any(|p| {
+        let shape = p.shape();
+        !shape.span_wide
+            && shape.families.is_empty()
+            && candidate(*p, hz, narrow_hz, rate)
+            && !candidate(*p, hz, wide_hz, rate)
+    })
+}
+
+fn channel_decoders(
+    b: &SourceBlock,
+    spec: StreamSpec,
+    origin: Origin,
+    reg: &pipeline::registry::Registry,
+) -> Vec<Member> {
+    let mut members = Vec::new();
     let hz = b.center_hz as f64;
     let width = match b.bandwidth_hz < b.rate {
         true => b.bandwidth_hz,
@@ -463,7 +487,7 @@ pub(super) fn found(
             }
         }
     }
-    Ok((members, evidence))
+    members
 }
 
 /// The burst front end for a source, told how strong the detector found it:

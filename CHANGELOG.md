@@ -17,6 +17,8 @@ the code is in the commit log.
 
 ### Fixed
 
+- DMR calls dropped by the automatic scanner when burst splatter widened the channel.
+- Amateur 70 cm at 430 to 432 and 438 to 440 MHz had no automatic scanner.
 - Empty call list no longer says only M17 makes calls.
 - `--headless` ignored `--rf-gain` and ran the radio at its automatic gain.
 - Macs without a microphone, such as a Mac mini, stopped the radio as it started.

@@ -397,6 +397,14 @@ impl AutoNode {
         self.events.clear();
         let mut found = std::mem::take(&mut self.events);
         self.watch.admit(iq, c0, watching, &mut found);
+        let memory = &self.memory;
+        let margin = self.cfg.width_margin;
+        self.watch.keep_narrow(
+            &found,
+            c0,
+            |hz| memory.covers(hz),
+            |hz, narrow, wide| place::loses_decoder(hz, narrow * margin, wide * margin, rate),
+        );
         self.events = found;
         let detect_us = t_detect.elapsed().as_micros() as u64;
         self.open_kept_channels(busy);
@@ -677,13 +685,16 @@ impl Node for AutoNode {
         let blocks = std::mem::take(&mut self.blocks);
         for b in &blocks {
             if !self.slots.iter().any(|s| s.id == b.id) {
-                let claimed = self.locks.claim(b);
+                let claimed = match watch::is_kept_narrow(b.id) {
+                    true => None,
+                    false => self.locks.claim(b),
+                };
                 let mut slot = self.open(b, claimed)?;
                 if let Some(heir) = self.memory.inherit(b.id) {
                     slot.inherit(heir)?;
                 }
                 self.slots.push(slot);
-                self.built += 1;
+                self.built += u64::from(!watch::is_kept_narrow(b.id));
             }
         }
         // What the detector has open now is what the gated span-wide front

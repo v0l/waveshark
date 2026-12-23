@@ -129,6 +129,10 @@ impl Memory {
         std::mem::take(&mut self.expiring)
     }
 
+    pub(super) fn covers(&self, hz: f64) -> bool {
+        self.channels.iter().any(|s| (s.center_hz - hz).abs() <= s.width_hz / 2.0)
+    }
+
     /// Every channel a front end is reading, as the detector is told them.
     pub(super) fn owned(&self, center_hz: f64) -> impl Iterator<Item = Owned> + '_ {
         self.channels.iter().map(move |st| Owned {

@@ -335,7 +335,7 @@ impl Span {
 /// block up. Without it the file is written once, on the first run, and a
 /// front end added later never runs for anybody who already had one: BLE
 /// shipped, and every existing installation quietly had no Bluetooth.
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 
 /// The scanners, in the order they are consulted.
 #[derive(Clone, PartialEq, Debug)]
@@ -1116,6 +1116,24 @@ range = 433.05 - 434.79 MHz
 span  = 250 kHz
 front = auto
 
+[Amateur 70 cm]
+# Repeaters and hotspots: DMR, M17, P25 and packet. Europe puts repeater
+# outputs at the top of the band, the UK also at the bottom.
+range = 438 - 440 MHz
+span  = 250 kHz
+front = auto
+
+[Amateur 70 cm low]
+range = 430 - 432 MHz
+span  = 250 kHz
+front = auto
+
+[Amateur 70 cm Americas]
+range  = 440 - 450 MHz
+span   = 250 kHz
+front  = auto
+region = americas
+
 [ISM 868]
 # The European short range band, 863 up: LoRaWAN, wireless M-Bus, alarms and
 # most of what a weather sensor here transmits on.
@@ -1369,6 +1387,9 @@ mod tests {
                 "ISM 315",
                 "SLP 426",
                 "ISM 433",
+                "Amateur 70 cm",
+                "Amateur 70 cm low",
+                "Amateur 70 cm Americas",
                 "ISM 868",
                 "ISM 915",
                 "ISM 920",
@@ -1388,6 +1409,23 @@ mod tests {
     /// it, in every region. The two tables are the same set seen twice: a
     /// band named on screen and then not scanned is a receiver that knows
     /// what it is looking at and does nothing about it.
+    #[test]
+    fn a_70_cm_repeater_is_scanned_without_the_operator_adding_a_block() {
+        use crate::bands::Plan;
+        let s = Scanners::default();
+        let autos = |plan, hz| {
+            let fronts = s.fronts_in(plan, Span::new(hz, 2_400_000.0));
+            fronts.iter().filter(|f| f.front == Front::Auto).count()
+        };
+        for plan in [Plan::Europe, Plan::Americas, Plan::AsiaPacific] {
+            for hz in [430_375_000.0, 433_920_000.0, 438_200_000.0, 439_575_000.0] {
+                assert_eq!(autos(plan, hz), 1, "{hz} Hz under {plan:?}");
+            }
+        }
+        assert_eq!(autos(Plan::Americas, 444_000_000.0), 1);
+        assert_eq!(autos(Plan::Europe, 444_000_000.0), 0);
+    }
+
     #[test]
     fn every_ism_band_in_every_plan_has_a_scanner() {
         use crate::bands::Plan;
@@ -1516,7 +1554,10 @@ mod tests {
             [Front::protocol("aprs", 144_800_000.0), Front::protocol("sstv", 144_500_000.0)],
             "a 2.4 MHz span over 144.8 reaches the SSTV calling frequency too"
         );
-        assert_eq!(fronts(439_987_500.0, 500_000.0), [Front::protocol("pocsag", 439_987_500.0)]);
+        assert_eq!(
+            fronts(439_987_500.0, 500_000.0),
+            [Front::protocol("pocsag", 439_987_500.0), Front::Auto]
+        );
         // M17 has no channel of its own to list: it runs wherever an amateur
         // puts it, and `auto` finds it there. A block naming one frequency
         // would decode that frequency and miss every other.
@@ -1758,7 +1799,7 @@ mod tests {
         // have refused because the dial sits outside the block's range.
         assert_eq!(
             kinds(&s.fronts(Span::new(439_787_500.0, 2_400_000.0))),
-            [Front::protocol("pocsag", 439_987_500.0)]
+            [Front::protocol("pocsag", 439_987_500.0), Front::Auto]
         );
         // And AIS from a dial parked on marine voice a megahertz away.
         assert_eq!(

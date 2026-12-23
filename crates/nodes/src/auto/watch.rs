@@ -32,9 +32,71 @@ pub(super) struct Watch {
     /// The channel plan on this band, as an origin and a step in hertz, when
     /// there is one. See [`snap_to_raster`].
     raster: Option<(f64, f64)>,
+    opened: Vec<dsp::Source>,
+    kept_narrow: Vec<KeptNarrow>,
+    narrow_made: u64,
+}
+
+struct KeptNarrow {
+    id: SourceId,
+    beside: SourceId,
+}
+
+pub(super) const NARROW_ID_BASE: u64 = 1 << 62;
+
+pub(super) fn is_kept_narrow(id: SourceId) -> bool {
+    (NARROW_ID_BASE..super::memory::STICKY_ID_BASE).contains(&id.0)
 }
 
 impl Watch {
+    pub(super) fn keep_narrow(
+        &mut self,
+        events: &[SourceEvent],
+        center_hz: f64,
+        already_kept: impl Fn(f64) -> bool,
+        loses_decoder: impl Fn(f64, f64, f64) -> bool,
+    ) {
+        let mut replaced: Option<dsp::Source> = None;
+        for e in events {
+            match e {
+                SourceEvent::Superseded(s) => {
+                    replaced = self.opened.iter().find(|o| o.id == s.id).copied();
+                    self.opened.retain(|o| o.id != s.id);
+                }
+                SourceEvent::Opened(s) => {
+                    self.opened.push(*s);
+                    let Some(narrow) = replaced.take() else { continue };
+                    if let Some(k) = self.kept_narrow.iter_mut().find(|k| k.beside == narrow.id) {
+                        k.beside = s.id;
+                        continue;
+                    }
+                    let hz = center_hz + narrow.center_hz;
+                    if already_kept(hz)
+                        || !loses_decoder(hz, narrow.bandwidth_hz(), s.bandwidth_hz())
+                    {
+                        continue;
+                    }
+                    let id = SourceId(NARROW_ID_BASE + self.narrow_made);
+                    self.narrow_made += 1;
+                    self.kept_narrow.push(KeptNarrow { id, beside: s.id });
+                    if let Some(e) = self.extractor.as_mut() {
+                        e.open_channel(id, hz, narrow.bandwidth_hz(), narrow.start_sample);
+                    }
+                }
+                SourceEvent::Closed(s) => self.opened.retain(|o| o.id != s.id),
+            }
+        }
+        let live: Vec<SourceId> = self.live().iter().map(|s| s.id).collect();
+        self.opened.retain(|o| live.contains(&o.id));
+        let (stay, gone): (Vec<_>, Vec<_>) = std::mem::take(&mut self.kept_narrow)
+            .into_iter()
+            .partition(|k| live.contains(&k.beside));
+        self.kept_narrow = stay;
+        for k in gone {
+            self.close_channel(k.id);
+        }
+    }
+
     /// Whether there is anything to watch with yet: both are built when the
     /// graph negotiates, and until then the node has not been told the span.
     pub(super) fn ready(&self) -> bool {
@@ -162,6 +224,8 @@ impl Watch {
     }
 
     pub(super) fn reset(&mut self) {
+        self.opened.clear();
+        self.kept_narrow.clear();
         if let Some(d) = self.detector.as_mut() {
             d.reset();
         }

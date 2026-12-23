@@ -385,7 +385,6 @@ fn auto_finds_dmr_in_a_real_capture() {
 }
 
 #[test]
-#[ignore = "the detector reopens a TDMA channel as a span wide source"]
 fn auto_reads_a_dmr_over_from_its_own_channel_off_air() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/dmr_tg9_433.45M_2048k.cu8");
     if !std::path::Path::new(path).exists() {

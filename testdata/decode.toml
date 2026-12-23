@@ -333,7 +333,7 @@ which is what caught a remembered channel being dropped for not fitting
 inside it. And the duty cycle is real: 534 ms of carrier a second, so the
 decoder has to survive the gaps.
 
-The receiver reads 28 of the 40 transmissions. The first seven go to
+The receiver reads 30 of the 40 transmissions. Most of the first seven go to
 finding it: a channel is not remembered until a frame has decoded on it, and
 until then every burst is a fresh decoder that started after the header had
 already gone by.
@@ -341,7 +341,7 @@ already gone by.
 
 [[capture.read]]
 protocol = "rs41"
-rows = 28
+rows = 30
 checked = true
 modulation = "2-FSK"
 subjects = ["S1720982"]
