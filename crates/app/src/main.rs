@@ -813,11 +813,11 @@ fn scan(options: Scan) {
         while r.frames.try_recv().is_ok() {}
         let gain = gain_line(&r.status.radio().stages);
         if !gain.is_empty() && gain != gain_shown {
-            if gain_shown.is_empty() {
-                if let Err(e) = check_gains(&requested, &r.status.radio().stages) {
-                    eprintln!("gain: {e}");
-                    break;
-                }
+            if gain_shown.is_empty()
+                && let Err(e) = check_gains(&requested, &r.status.radio().stages)
+            {
+                eprintln!("gain: {e}");
+                break;
             }
             eprintln!("gain {gain}");
             gain_shown = gain;
