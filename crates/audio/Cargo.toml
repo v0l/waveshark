@@ -11,6 +11,9 @@ thiserror.workspace = true
 crossbeam-channel.workspace = true
 tracing.workspace = true
 
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+cpal = { version = "0.18", features = ["custom"] }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 cpal = { version = "0.18", features = ["wasm-bindgen"] }
 wasm-bindgen = "0.2"

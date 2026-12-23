@@ -71,3 +71,14 @@ fn open_on(device: Device, want_rate: u32) -> Result<(Input, Arc<Shared>, String
     tracing::info!("microphone open: {device_name} at {rate} Hz, {channels} channels");
     Ok((Input { _stream: stream }, shared, device_name))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_input_whose_name_cannot_be_read_is_refused_without_a_panic() {
+        let refused = open_on(crate::phantom::device(), 48_000).err();
+        assert!(matches!(refused, Some(AudioError::Cpal(_))), "{refused:?}");
+    }
+}

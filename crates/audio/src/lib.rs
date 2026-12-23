@@ -4,6 +4,8 @@
 //! and returns the drained allocation for reuse.
 
 mod capture;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod phantom;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "page/native.rs"]
 mod page;
@@ -516,5 +518,16 @@ impl AudioPlayer {
 
     pub fn stats(&self) -> &AudioStats {
         &self.stats
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod nameless_output {
+    use super::*;
+
+    #[test]
+    fn an_output_whose_name_cannot_be_read_is_refused_without_a_panic() {
+        let refused = AudioPlayer::open_on(crate::phantom::device(), 48_000).err();
+        assert!(matches!(refused, Some(AudioError::Cpal(_))), "{refused:?}");
     }
 }
