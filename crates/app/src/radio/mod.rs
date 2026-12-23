@@ -74,6 +74,7 @@ impl Radio {
         let st = status.clone();
         OPENED.fetch_add(1, Ordering::Relaxed);
 
+        let hang_up_last = dec_tx.clone();
         let handle = common::thread::Builder::new()
             .name("radio".into())
             .spawn(move || {
@@ -83,6 +84,7 @@ impl Radio {
                     *st.error.lock() = Some(e.to_string());
                 }
                 st.running.store(false, Ordering::Relaxed);
+                drop(hang_up_last);
             })
             .expect("spawn radio thread");
 
