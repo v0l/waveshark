@@ -111,6 +111,7 @@ getrandom_02 = { package = "getrandom", version = "0.2", features = ["js"] }
 
 [dev-dependencies]
 pollster = "0.4"
+tempfile = "3"
 toml = "1"
 nostr-directory = { workspace = true, features = ["mock-relay"] }
 iqstream = { workspace = true, features = ["net"] }
@@ -134,7 +135,8 @@ mcp = ["dep:rmcp", "dep:axum"]
 agent = ["dep:agent-core", "dep:agent-ui", "agent-core/mcp", "agent-ui/mcp"]
 sandbox = ["agent", "agent-core/sandbox", "agent-ui/sandbox"]
 limesdr = ["dep:limesdr"]
-native = ["usb", "iqstream", "rtl_tcp", "spyserver", "kiwisdr", "homeassistant", "gps", "update", "survey", "artemis", "feeds"]
+native = ["usb", "iqstream", "rtl_tcp", "spyserver", "kiwisdr", "homeassistant", "gps", "update", "survey", "artemis", "feeds", "share"]
+share = []
 usb = ["rtlsdr", "hackrf", "airspy", "pluto"]
 iqstream = ["iqstream_client", "nodes/iqstream", "dep:sdr-server"]
 iqstream_client = ["remote/iqstream", "iqstream/net", "nostr-directory/relay"]
