@@ -4,14 +4,14 @@
 //! and returns the drained allocation for reuse.
 
 mod capture;
-#[cfg(all(test, not(target_arch = "wasm32")))]
-mod phantom;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "page/native.rs"]
 mod page;
 #[cfg(target_arch = "wasm32")]
 #[path = "page/web.rs"]
 mod page;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod phantom;
 mod resample;
 
 pub use capture::{AudioCapture, AudioSource, Canned, Speaker};
