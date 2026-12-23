@@ -345,9 +345,27 @@ pub(crate) fn is_real_device(name: &str) -> bool {
     !PLUGINS.iter().any(|p| name.contains(p))
 }
 
+pub(crate) fn readable_name(device: &impl std::fmt::Display) -> Option<String> {
+    use std::fmt::Write;
+    let mut name = String::new();
+    write!(name, "{device}").ok().map(|()| name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mac_without_a_microphone_offers_a_device_whose_name_cannot_be_read() {
+        struct Phantom;
+        impl std::fmt::Display for Phantom {
+            fn fmt(&self, _: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                Err(std::fmt::Error)
+            }
+        }
+        assert_eq!(readable_name(&Phantom), None);
+        assert_eq!(readable_name(&"Scarlett 2i2 USB"), Some("Scarlett 2i2 USB".into()));
+    }
 
     #[test]
     fn the_picker_shows_sound_cards_and_not_alsa_plugins() {

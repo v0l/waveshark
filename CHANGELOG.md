@@ -14,6 +14,10 @@ the code is in the commit log.
 - E4000 tuner on the NESDR SMArTee XTR and other E4000 dongles, with IF gain stages and offset tuning.
 - Remote ID spoofing alerts on Bluetooth aircraft that jump farther than F3411 can fly or clone another's serial.
 
+### Fixed
+
+- Macs without a microphone, such as a Mac mini, stopped the radio as it started.
+
 ## [0.5.6] - 2026-12-16
 
 ### Added
