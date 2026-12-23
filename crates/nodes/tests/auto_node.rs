@@ -384,6 +384,32 @@ fn auto_finds_dmr_in_a_real_capture() {
     eprintln!("auto decoded {} DMR row(s)", dmr.len());
 }
 
+#[test]
+#[ignore = "the detector reopens a TDMA channel as a span wide source"]
+fn auto_reads_a_dmr_over_from_its_own_channel_off_air() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/dmr_tg9_433.45M_2048k.cu8");
+    if !std::path::Path::new(path).exists() {
+        eprintln!("skipping: dmr_tg9_433.45M_2048k.cu8 absent, run testdata/fetch.sh");
+        return;
+    }
+    let buf = sources::FileSource::open(std::path::Path::new(path)).unwrap().read_all().unwrap();
+    let (mut mixed, mut iq) = (Vec::new(), Vec::new());
+    dsp::Mixer::new(433_450_000.0 - 433_900_000.0, 2_048_000.0).process(&buf.samples, &mut mixed);
+    dsp::FirDecim::design_hz(2_048_000.0, 8, 120_000.0, 60.0).process(&mixed, &mut iq);
+
+    for spur_hz in [0.0, 433_900_000.0] {
+        let auto = NodeSpec::new("auto").f("spur_hz", spur_hz);
+        let pk = packets(auto, 256_000.0, Hz(433_900_000), &iq);
+        let dmr: Vec<_> = pk.iter().filter_map(|p| decode::dmr::read(p.bytes())).collect();
+        let named = dmr.iter().filter(|d| d.parties() == (Some("1234567"), Some("9"))).count();
+        assert!(
+            dmr.len() >= 50 && named * 10 > dmr.len() * 8,
+            "spur at {spur_hz}: {} DMR rows, {named} naming the call; the dmr node reads 55",
+            dmr.len()
+        );
+    }
+}
+
 /// A real LoRa capture through the auto node: no frequency told, only a span.
 /// Proves the auto path detects the chirp source, places the lora front end,
 /// and that a decoded frame reaches the log as LoRa, not just a chirp
