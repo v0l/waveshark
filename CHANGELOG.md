@@ -17,6 +17,7 @@ the code is in the commit log.
 
 ### Fixed
 
+- Empty call list no longer says only M17 makes calls.
 - `--headless` ignored `--rf-gain` and ran the radio at its automatic gain.
 - Macs without a microphone, such as a Mac mini, stopped the radio as it started.
 - `--headless` quit when a radio took more than half a second to open, and hid why one failed.

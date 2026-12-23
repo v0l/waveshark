@@ -261,9 +261,9 @@ impl CallList<'_> {
             ui.vertical_centered(|ui| {
                 hint(
                     ui,
-                    "Nothing has called yet. A call is any decode that names who it is for, \
-                     which today means M17; a trunked system joins this list by naming its \
-                     fields the same way.",
+                    "Nothing has called yet. Voice calls from the decoders show up here. \
+                     If the panel below says no scanner covers this span, press SCANNERS \
+                     and add one.",
                 );
             });
             return None;
