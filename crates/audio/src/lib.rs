@@ -349,7 +349,7 @@ impl AudioPlayer {
         let mut seen = std::collections::BTreeSet::new();
         host.output_devices()
             .map(|it| {
-                it.map(|d| d.to_string())
+                it.filter_map(|d| crate::capture::readable_name(&d))
                     .filter(|n| seen.insert(n.clone()) && crate::capture::is_real_device(n))
                     .collect()
             })
@@ -364,14 +364,18 @@ impl AudioPlayer {
             let device = host
                 .output_devices()
                 .map_err(|e| AudioError::Cpal(e.to_string()))?
-                .find(|d| d.to_string().to_lowercase().contains(&needle))
+                .find(|d| {
+                    crate::capture::readable_name(d)
+                        .is_some_and(|n| n.to_lowercase().contains(&needle))
+                })
                 .ok_or(AudioError::NoDevice)?;
             Self::open_on(device, want_rate)
         })
     }
 
     fn open_on(device: Device, want_rate: u32) -> Result<(Self, AudioSink), AudioError> {
-        let device_name = device.to_string();
+        let device_name =
+            crate::capture::readable_name(&device).unwrap_or_else(|| "unnamed device".into());
         let default =
             device.default_output_config().map_err(|e| AudioError::Cpal(e.to_string()))?;
 
