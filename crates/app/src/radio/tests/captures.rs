@@ -287,6 +287,104 @@ fn a_zigbee_join_reads_as_wireshark_4_4_18_read_it() {
     );
 }
 
+fn dmr_moved_to(offset_hz: f64) -> Option<common::IqBuf> {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/dmr_tg9_433.45M_2048k.cu8");
+    if !p.exists() {
+        eprintln!("skipping: dmr_tg9_433.45M_2048k.cu8 absent, run testdata/fetch.sh");
+        return None;
+    }
+    let mut buf = sources::FileSource::open(&p).ok()?.read_all().ok()?;
+    let mut moved = Vec::new();
+    dsp::Mixer::new(offset_hz - 450_000.0, buf.rate.as_f64()).process(&buf.samples, &mut moved);
+    buf.samples = moved;
+    buf.center = Hz((439_575_000.0 - offset_hz) as u64);
+    Some(buf)
+}
+
+fn dmr_heard(buf: &common::IqBuf, tuned_offset_hz: Option<f64>) -> (usize, f64) {
+    let mut plan = replay_plan(buf, false);
+    let span = crate::scanners::Span::new(buf.center.as_f64(), buf.rate.as_f64());
+    plan.fronts = crate::scanners::Scanners::default().fronts(span);
+    plan.channels = tuned_offset_hz
+        .map(|offset_hz| ChannelSpec {
+            mode: ChanMode::Audio(Demod::Wfm),
+            ..strip_channel(1, offset_hz)
+        })
+        .into_iter()
+        .collect();
+    let mut rx = crate::chain::Receiver::build(&plan, Default::default()).expect("a receiver");
+    let (mut rows, mut speech) = (0, 0.0);
+    for block in buf.samples.chunks(16_384) {
+        rx.process(block).expect("a block");
+        rows += harvest(&mut rx, common::time::Instant::now())
+            .iter()
+            .filter(|r| r.protocol() == "dmr" && (r.freq() - 439_575_000.0).abs() < 5_000.0)
+            .count();
+        speech += rx
+            .voices()
+            .iter()
+            .filter(|v| v.system == "DMR" && (v.channel_hz - 439_575_000.0).abs() < 5_000.0)
+            .map(|v| v.pcm.len() as f64 / v.rate)
+            .sum::<f64>();
+    }
+    (rows, speech)
+}
+
+#[test]
+fn a_dmr_call_on_the_tuned_frequency_is_read_with_the_shipped_scanners() {
+    let Some(buf) = dmr_moved_to(0.0) else { return };
+    assert_eq!(dmr_heard(&buf, None), (0, 0.0), "centred, nothing tuned");
+    let (rows, speech) = dmr_heard(&buf, Some(0.0));
+    assert_eq!(rows, 60, "centred and tuned");
+    assert!((speech - 10.8).abs() < 0.01, "{speech} s over the graph's voice ports");
+
+    let Some(buf) = dmr_moved_to(450_000.0) else { return };
+    let (untuned, once) = dmr_heard(&buf, None);
+    let (tuned, still_once) = dmr_heard(&buf, Some(450_000.0));
+    assert_eq!((untuned, tuned), (55, 57), "off centre, where the detector finds it too");
+    assert_eq!(once, still_once, "a call read by both was spoken twice");
+}
+
+#[test]
+fn the_scanner_follows_the_tuned_channel_without_being_built_again() {
+    let (rate, center) = (Sps(2_048_000), Hz(439_000_000));
+    let buf = common::IqBuf { samples: Vec::new(), rate, center, seq: 0 };
+    let mut plan = replay_plan(&buf, false);
+    let span = crate::scanners::Span::new(439e6, 2_048_000.0);
+    plan.fronts = crate::scanners::Scanners::default().fronts(span);
+    let listening = |offset_hz| ChannelSpec {
+        mode: ChanMode::Audio(Demod::Nfm),
+        ..strip_channel(1, offset_hz)
+    };
+    let told = |rx: &crate::chain::Receiver| {
+        let patch = rx.patch();
+        let auto = patch.stages().iter().find(|s| s.kind == "auto").expect("a scanner");
+        match auto.settings.get("tuned_hz") {
+            Some(pipeline::ParamValue::Text(t)) => t.clone(),
+            _ => String::new(),
+        }
+    };
+    plan.channels = vec![listening(575_000.0)];
+    let mut rx = crate::chain::Receiver::build(&plan, Default::default()).expect("a receiver");
+    assert_eq!(told(&rx), "439575000");
+    plan.channels = vec![listening(-200_000.0)];
+    assert!(rx.params_only(&plan), "moving a channel is not a rebuild");
+    rx.apply_params(&plan);
+    assert_eq!(told(&rx), "438800000");
+    assert!(rx.edits().is_empty(), "the dial was saved as an operator's edit");
+    plan.channels.clear();
+    rx.rebuild(&plan).expect("a rebuild");
+    assert_eq!(told(&rx), "");
+
+    let mut narrow = Plan { rate: 256_000.0, center: Hz(439_575_000), ..plan };
+    let wide_fm = ChannelSpec { mode: ChanMode::Audio(Demod::Wfm), ..strip_channel(1, 0.0) };
+    assert!(!wide_fm.fits_rate(narrow.rate), "broadcast FM plays in 256 kHz after all");
+    narrow.channels = vec![wide_fm];
+    let rx = crate::chain::Receiver::build(&narrow, Default::default()).expect("a receiver");
+    assert_eq!(told(&rx), "439575000", "too wide to play is not too wide to read");
+}
+
 /// The radiosonde capture: 40 s of a Vaisala RS41 recorded near London
 /// and published by SDRangel, at its own centre with the sonde 9.76 kHz
 /// off it.

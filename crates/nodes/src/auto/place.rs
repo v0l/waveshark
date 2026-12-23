@@ -308,7 +308,8 @@ impl AutoNode {
                 end_sample: b.start_sample,
             });
         }
-        let (members, evidence) = match super::watch::is_kept_narrow(b.id) {
+        let undetected = super::watch::is_kept_narrow(b.id) || super::watch::is_tuned(b.id);
+        let (members, evidence) = match undetected {
             true => (channel_decoders(b, spec, origin, &self.reg), None),
             false => found(b, spec, origin, &self.reg)?,
         };
@@ -449,6 +450,19 @@ pub(super) fn loses_decoder(hz: f64, narrow_hz: f64, wide_hz: f64, rate: f64) ->
             && candidate(*p, hz, narrow_hz, rate)
             && !candidate(*p, hz, wide_hz, rate)
     })
+}
+
+pub(super) fn tuned_width_hz(hz: f64) -> Option<f64> {
+    protocol::all()
+        .iter()
+        .filter(|p| {
+            let shape = p.shape();
+            !shape.span_wide
+                && shape.families.is_empty()
+                && p.placement().covers(hz, shape.widths[0])
+        })
+        .flat_map(|p| p.shape().widths.iter().copied())
+        .min_by(f64::total_cmp)
 }
 
 fn channel_decoders(

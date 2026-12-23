@@ -385,6 +385,48 @@ fn auto_finds_dmr_in_a_real_capture() {
 }
 
 #[test]
+fn a_tuned_channel_is_read_where_the_detector_opens_nothing_narrow_on_it() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/dmr_tg9_433.45M_2048k.cu8");
+    if !std::path::Path::new(path).exists() {
+        eprintln!("skipping: dmr_tg9_433.45M_2048k.cu8 absent, run testdata/fetch.sh");
+        return;
+    }
+    let buf = FileSource::open(std::path::Path::new(path)).unwrap().read_all().unwrap();
+    let mut centred = Vec::new();
+    Mixer::new(433_450_000.0 - 433_900_000.0, 2_048_000.0).process(&buf.samples, &mut centred);
+    let read = |spec: NodeSpec| {
+        packets(spec, 2_048_000.0, Hz(433_900_000), &centred)
+            .iter()
+            .filter(|p| p.carrier.center_hz.abs_diff(433_900_000) < 5_000)
+            .filter_map(|p| decode::dmr::read(p.bytes()))
+            .filter(|d| d.parties() == (Some("1234567"), Some("9")))
+            .count()
+    };
+    let mut tuned = NodeSpec::new("auto").f("spur_hz", 433_900_000.0);
+    let untuned = read(tuned.clone());
+    tuned.settings.insert("tuned_hz".into(), pipeline::ParamValue::Text("433900000".into()));
+    let alone = read(NodeSpec::new("dmr").f("channel_hz", 433_900_000.0));
+    let got = read(tuned);
+    assert_eq!((alone, untuned, got), (64, 0, 45), "dmr node, auto, auto told the channel");
+}
+
+#[test]
+fn a_tuned_channel_with_only_noise_on_it_says_nothing() {
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    let mut rand = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 40) as f32 / (1u64 << 24) as f32 - 0.5
+    };
+    let iq: Vec<C32> = (0..256_000 * 20).map(|_| C32::new(rand() * 0.1, rand() * 0.1)).collect();
+    let mut tuned = NodeSpec::new("auto");
+    tuned.settings.insert("tuned_hz".into(), pipeline::ParamValue::Text("439575000".into()));
+    let pk = packets(tuned, 256_000.0, Hz(439_575_000), &iq);
+    assert_eq!(pk.len(), 0, "packets out of twenty seconds of noise");
+}
+
+#[test]
 fn auto_reads_a_dmr_over_from_its_own_channel_off_air() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/dmr_tg9_433.45M_2048k.cu8");
     if !std::path::Path::new(path).exists() {

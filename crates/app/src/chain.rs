@@ -1806,11 +1806,12 @@ impl Receiver {
             // The stages the strip owns: one chain per channel, and the bus
             // every chain ends at. Nothing else in the patch follows the
             // channel list.
-            if !st.settings.contains_key("channel") && st.id != derived::AUDIO {
-                continue;
-            }
+            let strip = st.settings.contains_key("channel") || st.id == derived::AUDIO;
             let Some(was) = self.patch.stage(st.id) else { continue };
             for (name, v) in &st.settings {
+                if !strip && name != TUNED_HZ {
+                    continue;
+                }
                 if was.settings.get(name) != Some(v) {
                     changed.push((st.id, name.clone(), v.clone()));
                 }
@@ -3962,7 +3963,7 @@ pub fn operator_owns(st: &crate::patch::Stage, name: &str, base: &crate::patch::
     if st.kind == crate::mix::fader::KIND {
         return matches!(name, "vol" | "mute");
     }
-    if st.settings.contains_key("channel") {
+    if st.settings.contains_key("channel") || name == TUNED_HZ {
         return false;
     }
     true
@@ -4012,6 +4013,35 @@ fn derived_settings(p: &mut crate::patch::Patch, plan: &Plan) {
 /// one is an edit that survives every rebuild, and none of them carries a
 /// numbered setting that would have to be moved when the inputs are
 /// renumbered.
+fn sync_tuned(p: &mut crate::patch::Patch, plan: &Plan) {
+    use pipeline::registry::SettingsExt;
+    let scanners: Vec<u64> = p
+        .stages()
+        .iter()
+        .filter(|s| s.kind == "auto" && !s.settings.contains_key("channel"))
+        .map(|s| s.id)
+        .collect();
+    for id in scanners {
+        let Some(st) = p.stage_mut(id) else { continue };
+        let lo = st.settings.f64_or("band_lo_hz", f64::NEG_INFINITY);
+        let hi = st.settings.f64_or("band_hi_hz", f64::INFINITY);
+        let list: Vec<String> = plan
+            .channels
+            .iter()
+            .filter(|c| matches!(c.mode, ChanMode::Audio(_)))
+            .filter(|c| c.offset_hz.abs() <= plan.eff_rate() / 2.0)
+            .map(|c| plan.center.as_f64() + c.offset_hz)
+            .filter(|hz| (lo..=hi).contains(hz))
+            .map(|hz| format!("{hz:.0}"))
+            .collect();
+        if !list.is_empty() || st.settings.contains_key(TUNED_HZ) {
+            st.settings.insert(TUNED_HZ.into(), pipeline::ParamValue::Text(list.join(",")));
+        }
+    }
+}
+
+const TUNED_HZ: &str = "tuned_hz";
+
 fn sync_audio(p: &mut crate::patch::Patch, plan: &Plan) {
     use crate::mix;
     use crate::patch::{Source, builtin};
@@ -4025,6 +4055,7 @@ fn sync_audio(p: &mut crate::patch::Patch, plan: &Plan) {
     // the radio never sampled down to baseband, and the chain would produce
     // noise that sounds like a dead station rather than silence.
     let mut want: Vec<u64> = Vec::new();
+    sync_tuned(p, plan);
     // Each channel's fader, and whether what passes it is speech.
     let mut faders: Vec<(u64, bool, Source)> = Vec::new();
     let mut fronts: Vec<u64> = Vec::new();

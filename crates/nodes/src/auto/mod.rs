@@ -209,9 +209,10 @@ impl AutoNode {
             return;
         }
         let hz = slot.center_hz.as_f64();
+        let tuned = watch::is_tuned(slot.id);
         for m in &mut slot.members {
             let continuous = m.protocol.is_some_and(|p| p.arrives() == Arrives::Continuously);
-            if continuous && m.hands_to.is_none() {
+            if (continuous || tuned) && m.hands_to.is_none() {
                 m.hands_to = self.memory.kept_for(m.name, hz);
             }
         }
@@ -238,7 +239,8 @@ impl AutoNode {
     /// nothing. Where several widths of one protocol read, the protocol says
     /// which to keep.
     fn latch(&mut self, k: usize, heard: &[(&'static str, f64)]) {
-        if heard.is_empty() || self.slots[k].members.len() <= 1 {
+        let tuned = watch::is_tuned(self.slots[k].id);
+        if heard.is_empty() || tuned || self.slots[k].members.len() <= 1 {
             return;
         }
         let mut keep: Vec<(&'static str, f64)> = Vec::new();
@@ -407,6 +409,16 @@ impl AutoNode {
         );
         self.events = found;
         let detect_us = t_detect.elapsed().as_micros() as u64;
+        let half = self.input_bw / 2.0;
+        self.watch.follow_tuned(
+            (c0 - half, c0 + half),
+            place::tuned_width_hz,
+            |hz| memory.covers(hz),
+            |hz, width| {
+                busy.iter()
+                    .any(|(id, at)| *id < watch::TUNED_ID_BASE && (at - hz).abs() <= width / 2.0)
+            },
+        );
         self.open_kept_channels(busy);
         self.memory.set_now(self.watch.position() as f64 / rate);
         self.blocks.clear();
@@ -565,6 +577,7 @@ impl Node for AutoNode {
         let spur = settings.f64_or("spur_hz", 0.0);
         self.set_spur((spur > 0.0).then_some(spur));
         self.set_seams(crate::seams_of(settings));
+        self.watch.set_tuned(&crate::hz_list(settings.str_or("tuned_hz", "")));
         let step = settings.f64_or("raster_hz", 0.0);
         self.set_raster((step > 0.0).then(|| (settings.f64_or("raster_origin_hz", 0.0), step)));
     }
@@ -685,7 +698,8 @@ impl Node for AutoNode {
         let blocks = std::mem::take(&mut self.blocks);
         for b in &blocks {
             if !self.slots.iter().any(|s| s.id == b.id) {
-                let claimed = match watch::is_kept_narrow(b.id) {
+                let undetected = watch::is_kept_narrow(b.id) || watch::is_tuned(b.id);
+                let claimed = match undetected {
                     true => None,
                     false => self.locks.claim(b),
                 };
@@ -694,7 +708,7 @@ impl Node for AutoNode {
                     slot.inherit(heir)?;
                 }
                 self.slots.push(slot);
-                self.built += u64::from(!watch::is_kept_narrow(b.id));
+                self.built += u64::from(!undetected);
             }
         }
         // What the detector has open now is what the gated span-wide front
@@ -943,6 +957,13 @@ impl Node for AutoNode {
             "bin_hz" => {
                 self.cfg.bin_hz = f.max(1.0);
                 return self.rebuild();
+            }
+            "tuned_hz" => {
+                let ParamValue::Text(list) = &v else {
+                    return Err(common::Error::other("tuned_hz is a list of frequencies"));
+                };
+                self.watch.set_tuned(&crate::hz_list(list));
+                return Ok(());
             }
             "raster_hz" => {
                 let origin = self.raster().map(|(o, _)| o).unwrap_or(0.0);

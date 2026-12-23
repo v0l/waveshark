@@ -17,6 +17,7 @@ the code is in the commit log.
 
 ### Fixed
 
+- DMR and other voice on the tuned frequency went undecoded where the scanner missed it.
 - DMR calls dropped by the automatic scanner when burst splatter widened the channel.
 - Amateur 70 cm at 430 to 432 and 438 to 440 MHz had no automatic scanner.
 - Empty call list no longer says only M17 makes calls.

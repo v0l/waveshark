@@ -201,7 +201,11 @@ pub fn band_of(settings: &Settings) -> Option<(f64, f64)> {
 /// Read here for the same reason as [`band_of`]: the detector and the channel
 /// bank are both handed the list and both have to read it the same way.
 pub fn seams_of(settings: &Settings) -> Vec<f64> {
-    settings.str_or("seams_hz", "").split(',').filter_map(|s| s.trim().parse().ok()).collect()
+    hz_list(settings.str_or("seams_hz", ""))
+}
+
+pub(crate) fn hz_list(list: &str) -> Vec<f64> {
+    list.split(',').filter_map(|s| s.trim().parse().ok()).collect()
 }
 
 /// Where a sink spools what it has to send, as its description carries it,

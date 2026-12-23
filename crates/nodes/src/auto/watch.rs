@@ -35,6 +35,13 @@ pub(super) struct Watch {
     opened: Vec<dsp::Source>,
     kept_narrow: Vec<KeptNarrow>,
     narrow_made: u64,
+    tuned: Vec<Tuned>,
+    tuned_made: u64,
+}
+
+struct Tuned {
+    hz: f64,
+    open: Option<SourceId>,
 }
 
 struct KeptNarrow {
@@ -44,11 +51,63 @@ struct KeptNarrow {
 
 pub(super) const NARROW_ID_BASE: u64 = 1 << 62;
 
+pub(super) const TUNED_ID_BASE: u64 = 1 << 61;
+
+pub(super) fn is_tuned(id: SourceId) -> bool {
+    (TUNED_ID_BASE..NARROW_ID_BASE).contains(&id.0)
+}
+
 pub(super) fn is_kept_narrow(id: SourceId) -> bool {
     (NARROW_ID_BASE..super::memory::STICKY_ID_BASE).contains(&id.0)
 }
 
 impl Watch {
+    pub(super) fn set_tuned(&mut self, channels: &[f64]) {
+        let mut was = std::mem::take(&mut self.tuned);
+        for hz in channels {
+            let open = was
+                .iter()
+                .position(|t| (t.hz - hz).abs() < 1.0)
+                .and_then(|k| was.swap_remove(k).open);
+            self.tuned.push(Tuned { hz: *hz, open });
+        }
+        for id in was.into_iter().filter_map(|t| t.open) {
+            self.close_channel(id);
+        }
+    }
+
+    pub(super) fn tuned(&self) -> Vec<f64> {
+        self.tuned.iter().map(|t| t.hz).collect()
+    }
+
+    pub(super) fn follow_tuned(
+        &mut self,
+        span: (f64, f64),
+        width_hz: impl Fn(f64) -> Option<f64>,
+        kept: impl Fn(f64) -> bool,
+        found_there: impl Fn(f64, f64) -> bool,
+    ) {
+        let (lo, hi) = self.band.map_or(span, |(a, b)| (a.max(span.0), b.min(span.1)));
+        for k in 0..self.tuned.len() {
+            let (hz, open) = (self.tuned[k].hz, self.tuned[k].open);
+            let Some(width) = width_hz(hz) else { continue };
+            let inside = lo <= hz - width / 2.0 && hz + width / 2.0 <= hi;
+            match open {
+                None if inside && !kept(hz) => {
+                    let id = SourceId(TUNED_ID_BASE + self.tuned_made);
+                    self.tuned_made += 1;
+                    self.tuned[k].open = Some(id);
+                    self.open_channel(id, hz, width);
+                }
+                Some(id) if !inside || (kept(hz) && !found_there(hz, width)) => {
+                    self.tuned[k].open = None;
+                    self.close_channel(id);
+                }
+                _ => {}
+            }
+        }
+    }
+
     pub(super) fn keep_narrow(
         &mut self,
         events: &[SourceEvent],
@@ -217,6 +276,14 @@ impl Watch {
         }
     }
 
+    fn forget_cut(&mut self) {
+        self.opened.clear();
+        self.kept_narrow.clear();
+        for t in &mut self.tuned {
+            t.open = None;
+        }
+    }
+
     /// Microseconds the shared bank spent this block, streaming and catching
     /// up, for the cost view.
     pub(super) fn bank_cost(&mut self) -> (u64, u64) {
@@ -224,8 +291,7 @@ impl Watch {
     }
 
     pub(super) fn reset(&mut self) {
-        self.opened.clear();
-        self.kept_narrow.clear();
+        self.forget_cut();
         if let Some(d) = self.detector.as_mut() {
             d.reset();
         }
@@ -356,6 +422,7 @@ impl AutoNode {
         self.watch.extractor =
             Some(SourceExtractor::new(self.rate, self.center.as_f64(), keep, cfg));
         self.watch.detector = Some(d);
+        self.watch.forget_cut();
         self.slots.clear();
         self.memory.cut_again();
 
