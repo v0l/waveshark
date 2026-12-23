@@ -1204,11 +1204,11 @@ impl App {
         self.settings.edit(|s| s.capture_arm = arm);
     }
 
-    /// Ask the tuner for a total gain, distributed across whatever stages the
-    /// radio has. Applied once the device reports its controls, the same way
-    /// a saved setting is.
-    pub fn set_rf_gain(&mut self, db: f32) {
-        self.radio_settings.set_gain("tuner", common::GainMode::Manual(db));
+    /// Ask one stage for a gain, or `tuner` for a total distributed across
+    /// whatever stages the radio has. Applied once the device reports its
+    /// controls, the same way a saved setting is.
+    pub fn set_gain(&mut self, stage: &str, mode: common::GainMode) {
+        self.radio_settings.set_gain(stage, mode);
         self.radio_dirty = true;
     }
 

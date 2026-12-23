@@ -13,6 +13,11 @@ the code is in the commit log.
 
 - E4000 tuner on the NESDR SMArTee XTR and other E4000 dongles, with IF gain stages and offset tuning.
 - Remote ID spoofing alerts on Bluetooth aircraft that jump farther than F3411 can fly or clone another's serial.
+- `--gain-stage` for one named gain stage, such as `lna=32` or `amp=14` on a HackRF.
+
+### Fixed
+
+- `--headless` ignored `--rf-gain` and ran the radio at its automatic gain.
 
 ## [0.5.6] - 2026-12-16
 
