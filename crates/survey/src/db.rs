@@ -110,6 +110,10 @@ impl Db {
         Ok(Self { conn, path, kept: Default::default(), devices: Default::default(), written: 0 })
     }
 
+    pub fn snapshot(&self, into: &Path) -> Result<()> {
+        self.conn.execute("VACUUM INTO ?1", params![into.to_string_lossy()]).map(drop).map_err(sql)
+    }
+
     pub fn path(&self) -> &Path {
         &self.path
     }

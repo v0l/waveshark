@@ -95,6 +95,9 @@ httpc.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "net", "fs"] }
 poll-promise = { version = "0.3", features = ["tokio"] }
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+sharebench = { git = "https://github.com/v0l/sharebench", rev = "7a8ef4bd9af25366e9a14855656bb06b68ad333d", optional = true }
+gethostname = { version = "1", optional = true }
+tempfile = { version = "3", optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 poll-promise = { version = "0.3", features = ["web"] }
@@ -136,7 +139,7 @@ agent = ["dep:agent-core", "dep:agent-ui", "agent-core/mcp", "agent-ui/mcp"]
 sandbox = ["agent", "agent-core/sandbox", "agent-ui/sandbox"]
 limesdr = ["dep:limesdr"]
 native = ["usb", "iqstream", "rtl_tcp", "spyserver", "kiwisdr", "homeassistant", "gps", "update", "survey", "artemis", "feeds", "share"]
-share = []
+share = ["dep:sharebench", "dep:gethostname", "dep:tempfile", "survey"]
 usb = ["rtlsdr", "hackrf", "airspy", "pluto"]
 iqstream = ["iqstream_client", "nodes/iqstream", "dep:sdr-server"]
 iqstream_client = ["remote/iqstream", "iqstream/net", "nostr-directory/relay"]

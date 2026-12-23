@@ -1,6 +1,22 @@
+mod link;
+
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use crate::share_args::{Action, Kind};
+
+impl Kind {
+    pub const ALL: [Kind; 4] = [Kind::Configs, Kind::Packets, Kind::Devices, Kind::Captures];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Configs => "configs",
+            Kind::Packets => "packets",
+            Kind::Devices => "devices",
+            Kind::Captures => "captures",
+        }
+    }
+}
 
 const CONFIGS: [&str; 6] = ["session", "patch", "edits", "scanners", "channels", "agent"];
 
@@ -187,10 +203,30 @@ fn listing(entries: &[Entry], json: bool) -> Vec<String> {
     lines
 }
 
-pub fn run(action: Action) -> anyhow::Result<()> {
+pub fn run(action: Action, json: bool) -> anyhow::Result<()> {
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "warn,waveshark=info,sharebench=info".into()),
+        )
+        .with_writer(std::io::stderr)
+        .try_init();
     let roots = Roots::current()?;
+    let output = link::Output { json };
+    let data = common::platform::data_dir()
+        .ok_or_else(|| anyhow::anyhow!("no home folder to keep the pairing in"))?;
+    let state = data.join("share");
+    let node = |into: Option<PathBuf>| {
+        let asker = link::Asker {
+            output,
+            inbox: into.unwrap_or_else(|| data.join("received")),
+            answer: Box::new(link::stdin_says_yes),
+        };
+        link::open(&state, asker)
+    };
+    let runtime = tokio::runtime::Runtime::new()?;
     match action {
-        Action::List { kinds, json } => {
+        Action::List { kinds } => {
             use std::io::Write;
             let mut out = std::io::stdout().lock();
             for line in listing(&inventory(&roots, &kinds)?, json) {
@@ -199,7 +235,35 @@ pub fn run(action: Action) -> anyhow::Result<()> {
                 }
             }
         }
+        Action::Peers { wait } => {
+            runtime.block_on(link::peers(&node(None)?, Duration::from_secs(wait), output))?;
+        }
+        Action::Pair { addr } => {
+            let paired = runtime.block_on(node(None)?.pair(&[addr]))?;
+            output.emit(
+                "paired",
+                serde_json::json!({"peer": paired}),
+                format!("Paired with {:?}", paired.name),
+            );
+        }
+        Action::Unpair { id } => node(None)?.unpair(&id)?,
+        Action::Send { addr, kinds } => {
+            let node = node(None)?;
+            let entries = inventory(&roots, &kinds)?;
+            let mut sent = 0;
+            for kind in Kind::ALL {
+                if let Some(bundle) = link::bundle(kind, &entries, &state)? {
+                    runtime.block_on(link::send(&node, addr, &bundle, output))?;
+                    sent += 1;
+                }
+            }
+            anyhow::ensure!(sent > 0, "nothing to send");
+        }
+        Action::Receive { into, listen } => {
+            runtime.block_on(link::receive(&node(into)?, listen, output))?;
+        }
     }
+    runtime.shutdown_background();
     Ok(())
 }
 

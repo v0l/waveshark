@@ -1595,8 +1595,8 @@ fn main() {}
 fn run(args: Args) -> eframe::Result<()> {
     attach_console();
 
-    if let Some(share_args::Command::Share { action }) = args.command {
-        if let Err(e) = share::run(action) {
+    if let Some(share_args::Command::Share { action, json }) = args.command {
+        if let Err(e) = share::run(action, json) {
             eprintln!("share failed: {e:#}");
             std::process::exit(1);
         }
