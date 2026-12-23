@@ -55,6 +55,12 @@ mod sats;
 mod scanners;
 mod segments;
 mod session;
+#[cfg(feature = "share")]
+mod share;
+#[cfg(not(feature = "share"))]
+#[path = "share_offline.rs"]
+mod share;
+mod share_args;
 mod shutdown;
 mod station;
 mod stations;
@@ -1189,6 +1195,9 @@ pub fn parse_location(s: &str) -> Result<(f64, f64), String> {
 #[derive(Parser, Debug)]
 #[command(name = "waveshark", about = "Wideband SDR receiver and RF protocol analyser", version)]
 struct Args {
+    #[command(subcommand)]
+    command: Option<share_args::Command>,
+
     /// Start tuned to this frequency, in MHz, and listening to it. Repeat it
     /// to open several channels at once, which are mixed together
     #[arg(long, value_name = "MHZ")]
@@ -1585,6 +1594,14 @@ fn main() {}
 
 fn run(args: Args) -> eframe::Result<()> {
     attach_console();
+
+    if let Some(share_args::Command::Share { action, json }) = args.command {
+        if let Err(e) = share::run(action, json) {
+            eprintln!("share failed: {e:#}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
 
     // Registered before anything enumerates: a radio on the network is
     // configuration, and nothing on the bus will reveal it.

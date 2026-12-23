@@ -23,10 +23,11 @@ pub enum Feature {
     Survey,
     Artemis,
     Feeds,
+    Share,
 }
 
 impl Feature {
-    pub const ALL: [Feature; 23] = [
+    pub const ALL: [Feature; 24] = [
         Feature::Ffmpeg,
         Feature::RtlSdr,
         Feature::HackRf,
@@ -50,6 +51,7 @@ impl Feature {
         Feature::Survey,
         Feature::Artemis,
         Feature::Feeds,
+        Feature::Share,
     ];
 
     pub fn name(self) -> &'static str {
@@ -77,6 +79,7 @@ impl Feature {
             Feature::Survey => "survey",
             Feature::Artemis => "artemis",
             Feature::Feeds => "feeds",
+            Feature::Share => "share",
         }
     }
 
@@ -105,6 +108,7 @@ impl Feature {
             Feature::Survey => cfg!(feature = "survey"),
             Feature::Artemis => cfg!(feature = "artemis"),
             Feature::Feeds => cfg!(feature = "feeds"),
+            Feature::Share => cfg!(feature = "share"),
         }
     }
 
