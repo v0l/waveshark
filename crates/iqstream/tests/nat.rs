@@ -111,6 +111,7 @@ async fn gather(
     let block = ramp(4096);
     let mut got = Vec::new();
     let mut buf = [0u8; 65536];
+    let mut pending = None;
     let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
     while got.len() < want && tokio::time::Instant::now() < deadline {
         tuner.push(&block);
@@ -120,14 +121,18 @@ async fn gather(
         };
         if let Some((_, size)) = decode_probe(&buf[..n]) {
             if answer == Some(size) {
-                let mut t = Tlvs::new();
-                t.u16(tag::STREAM_ID, 0).u16(tag::PROBE_SIZE, size);
-                control.write_all(&Frame::new(msg::PROBED, &t).encode()).await.unwrap();
+                pending = Some(size);
             }
             continue;
         }
         let (header, _) = DataHeader::decode(&buf[..n]).expect("a data datagram");
         got.push((n, header));
+        if let Some(size) = pending {
+            let mut t = Tlvs::new();
+            t.u16(tag::STREAM_ID, 0).u16(tag::PROBE_SIZE, size);
+            control.write_all(&Frame::new(msg::PROBED, &t).encode()).await.unwrap();
+            pending = None;
+        }
     }
     got
 }
