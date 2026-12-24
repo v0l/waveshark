@@ -105,6 +105,7 @@ fn run(
         let mut ctx = NodeCtx::new(0, &ins, &tags, &mut events, &mut new_tags)
             .with_block_seconds(block.len() as f64 / nodes::dvbt_nodes::RATE_HZ);
         Node::process(&mut node, &[&input], &mut out, &mut ctx).expect("the stage runs");
+        node.settle();
         frames.extend(out[1].as_video().unwrap_or(&[]).iter().cloned());
         // Every block carries exactly what the block covers: the bus mixes a
         // block at a time and throws away anything longer. Only with ffmpeg:
@@ -278,6 +279,7 @@ fn the_stage_puts_a_picture_on_the_video_port() {
         let (mut events, mut new_tags) = (Vec::new(), Vec::new());
         let mut ctx = NodeCtx::new(0, &ins, &tags, &mut events, &mut new_tags);
         Node::process(&mut node, &[&input], &mut out, &mut ctx).expect("the stage runs");
+        node.settle();
         stream += out[0].as_bytes().unwrap_or(&[]).len();
         frames.extend(out[1].as_video().unwrap_or(&[]).iter().cloned());
     }

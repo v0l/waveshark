@@ -58,6 +58,7 @@ fn through_a_channel(iq: &[C32], rate: f64, centre: f64, channel: f64, width: Op
         let (tags, mut new_tags) = (Vec::new(), Vec::new());
         let mut ctx = NodeCtx::new(0, &ins, &tags, &mut events, &mut new_tags);
         Node::process(&mut node, &[&payload], &mut out, &mut ctx).expect("the stage runs");
+        node.settle();
         stream.extend_from_slice(out[0].as_bytes().unwrap_or(&[]));
     }
     stream.extend_from_slice(&node.flush(&mut Vec::new()).bytes);
@@ -190,7 +191,7 @@ fn pictures_keep_coming_after_a_frame_of_the_multiplex_is_lost() {
                 continue;
             }
             media.push(&chunk.concat());
-            std::thread::sleep(common::time::Duration::from_micros(500));
+            media.settle();
             media.take(&mut out);
         }
         media.finish(&mut out);

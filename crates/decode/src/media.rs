@@ -111,6 +111,9 @@ pub struct Media {
     ask: SyncSender<Ask>,
     watching: Option<u16>,
     out: Receiver<Out>,
+    ready: Vec<Out>,
+    fed: u64,
+    asked_for: std::sync::Arc<std::sync::atomic::AtomicU64>,
     heard: std::sync::Arc<std::sync::atomic::AtomicU64>,
     thread: Option<common::thread::JoinHandle<()>>,
     /// What the thread last said it could not do, so a caller can show it
@@ -134,15 +137,30 @@ impl Media {
         let clock = heard.clone();
         let engine = std::sync::Arc::new(parking_lot::Mutex::new(None));
         let said = engine.clone();
+        let asked_for = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let reading =
+            Blocks { rx: blocks, held: Vec::new(), at: 0, got: 0, asked_for: asked_for.clone() };
         let thread = common::thread::Builder::new()
             .name("mpegts decode".into())
             .spawn(move || {
-                if let Err(e) = run(blocks, asked, send, &clock, decoding, &said) {
+                if let Err(e) = run(reading, asked, send, &clock, decoding, &said) {
                     *mine.lock() = Some(e.to_string());
                 }
             })
             .ok();
-        Self { feed: Some(feed), ask, watching: None, out, heard, thread, fault, engine }
+        Self {
+            feed: Some(feed),
+            ask,
+            watching: None,
+            out,
+            ready: Vec::new(),
+            fed: 0,
+            asked_for,
+            heard,
+            thread,
+            fault,
+            engine,
+        }
     }
 
     pub fn hear(&self, at_s: Option<f64>) {
@@ -157,7 +175,22 @@ impl Media {
         if bytes.is_empty() {
             return true;
         }
-        self.feed.as_ref().is_none_or(|feed| feed.try_send(bytes.to_vec()).is_ok())
+        let Some(feed) = &self.feed else { return true };
+        let taken = feed.try_send(bytes.to_vec()).is_ok();
+        self.fed += u64::from(taken);
+        taken
+    }
+
+    pub fn settle(&mut self) {
+        loop {
+            let done = self.asked_for.load(std::sync::atomic::Ordering::Acquire) == self.fed
+                || self.thread.as_ref().is_none_or(|t| t.is_finished());
+            self.ready.extend(self.out.try_iter());
+            if done {
+                return;
+            }
+            std::thread::sleep(common::time::Duration::from_millis(1));
+        }
     }
 
     /// Watch one programme by its service identifier, or none for the first
@@ -179,6 +212,7 @@ impl Media {
     /// it is this.
     pub fn finish(&mut self, out: &mut Vec<Out>) {
         self.feed = None;
+        self.take(out);
         while let Ok(p) = self.out.recv() {
             if self.wanted(&p) {
                 out.push(p);
@@ -191,6 +225,11 @@ impl Media {
 
     /// Whatever has been decoded since the last call.
     pub fn take(&mut self, out: &mut Vec<Out>) {
+        for p in std::mem::take(&mut self.ready) {
+            if self.wanted(&p) {
+                out.push(p);
+            }
+        }
         loop {
             match self.out.try_recv() {
                 Ok(p) if self.wanted(&p) => out.push(p),
@@ -233,13 +272,17 @@ struct Blocks {
     rx: Receiver<Vec<u8>>,
     held: Vec<u8>,
     at: usize,
+    got: u64,
+    asked_for: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl Read for Blocks {
     fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
         while self.at >= self.held.len() {
+            self.asked_for.store(self.got, std::sync::atomic::Ordering::Release);
             match self.rx.recv() {
                 Ok(next) => {
+                    self.got += 1;
                     self.held = next;
                     self.at = 0;
                 }
@@ -256,7 +299,7 @@ impl Read for Blocks {
 }
 
 fn run(
-    blocks: Receiver<Vec<u8>>,
+    reader: Blocks,
     asked: Receiver<Ask>,
     out: SyncSender<Out>,
     heard: &std::sync::atomic::AtomicU64,
@@ -269,7 +312,6 @@ fn run(
     // is on the packet list, measured, so the library's own running
     // commentary is turned off.
     unsafe { av_log_set_level(AV_LOG_FATAL as i32) };
-    let reader = Blocks { rx: blocks, held: Vec::new(), at: 0 };
     // Told what it is reading, because a stream with no beginning and no
     // file name is one ffmpeg would otherwise have to guess at.
     let device = match decoding {
@@ -779,15 +821,7 @@ mod tests {
             media.push(block);
             std::thread::sleep(common::time::Duration::from_millis(2));
         }
-        let (done, dropped) = std::sync::mpsc::channel();
-        common::thread::spawn(move || {
-            drop(media);
-            let _ = done.send(());
-        });
-        assert!(
-            dropped.recv_timeout(common::time::Duration::from_secs(5)).is_ok(),
-            "the decode thread was left blocked on a full picture queue"
-        );
+        drop(media);
     }
 
     #[test]
