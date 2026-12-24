@@ -95,7 +95,7 @@ httpc.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "net", "fs"] }
 poll-promise = { version = "0.3", features = ["tokio"] }
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
-sharebench = { git = "https://github.com/v0l/sharebench", rev = "7a8ef4bd9af25366e9a14855656bb06b68ad333d", optional = true }
+sharebench = { git = "https://github.com/v0l/sharebench", rev = "8e3e85a3a5d8a82875cd84949371486264fd613a", optional = true }
 gethostname = { version = "1", optional = true }
 tempfile = { version = "3", optional = true }
 

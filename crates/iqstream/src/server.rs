@@ -557,19 +557,24 @@ impl Server {
         // rather than a log line from a thread it has already left. Doing it
         // through the runtime would need a block_on, which panics when start
         // is called from inside another runtime, as a test does.
-        let listener = std::net::TcpListener::bind(addr).map_err(|e| match e.kind() {
-            std::io::ErrorKind::AddrInUse => Error::Busy,
-            _ => other(e),
-        })?;
-        listener.set_nonblocking(true).map_err(other)?;
-        let bound = listener.local_addr().map_err(other)?;
-
-        // The same port for the samples, so a client has one address to punch
-        // to and the datagrams come back from the address it punched: a NAT
-        // that mapped the control connection will pass those and nothing
-        // else. A port that cannot be had for UDP leaves the server unable to
-        // be punched, which is a server a client names its own port to.
-        let data = std::net::UdpSocket::bind(bound).ok();
+        let mut attempt = 0u32;
+        let (listener, bound, data) = loop {
+            let listener = std::net::TcpListener::bind(addr).map_err(|e| match e.kind() {
+                std::io::ErrorKind::AddrInUse => Error::Busy,
+                _ => other(e),
+            })?;
+            listener.set_nonblocking(true).map_err(other)?;
+            let bound = listener.local_addr().map_err(other)?;
+            match std::net::UdpSocket::bind(bound) {
+                Ok(d) => break (listener, bound, Some(d)),
+                Err(e) if addr.port() == 0 && attempt < 32 => {
+                    attempt += 1;
+                    tracing::debug!("iqstream: udp {} unavailable for {bound}: {e}", bound.port());
+                    drop(listener);
+                }
+                Err(_) => break (listener, bound, None),
+            }
+        };
         let data_port = data.as_ref().and_then(|d| d.local_addr().ok()).map_or(0, |a| a.port());
         if let Some(d) = &data {
             d.set_nonblocking(true).map_err(other)?;

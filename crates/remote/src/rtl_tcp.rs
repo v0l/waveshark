@@ -523,9 +523,10 @@ mod tests {
             sock.write_all(&hello).unwrap();
             let mut writer = sock.try_clone().unwrap();
             common::thread::spawn(move || {
-                let block: Vec<u8> = (0..=255u8).cycle().take(65536).collect();
+                let block: Vec<u8> = (0..=255u8).cycle().take(9600).collect();
+                let period = common::time::Duration::from_millis(20);
                 while writer.write_all(&block).is_ok() {
-                    std::thread::sleep(common::time::Duration::from_millis(1));
+                    std::thread::sleep(period);
                 }
             });
             let mut cmd = [0u8; 5];
