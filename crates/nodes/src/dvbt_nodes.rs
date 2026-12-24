@@ -52,6 +52,8 @@ struct Offloaded {
     give_back: crossbeam_channel::Sender<Vec<C32>>,
     packets: crossbeam_channel::Receiver<Vec<TsPacket>>,
     heard: std::sync::Arc<std::sync::Mutex<Heard>>,
+    owed: usize,
+    ready: Vec<TsPacket>,
     /// Blocks the thread was too far behind to take. Not silent: a receiver
     /// that cannot keep up says so rather than reporting a bad signal.
     pub dropped: u64,
@@ -114,7 +116,17 @@ impl Offloaded {
                 }
             })
             .ok();
-        Self { iq: Some(iq), spare, give_back, packets, heard, dropped: 0, thread }
+        Self {
+            iq: Some(iq),
+            spare,
+            give_back,
+            packets,
+            heard,
+            dropped: 0,
+            owed: 0,
+            ready: Vec::new(),
+            thread,
+        }
     }
 
     /// Hand over a block.
@@ -128,15 +140,26 @@ impl Offloaded {
         block.clear();
         block.extend_from_slice(iq);
         let Some(tx) = &self.iq else { return };
-        if crate::wait::send_within(tx, block, WAIT).is_err() {
-            self.dropped += 1;
+        match crate::wait::send_within(tx, block, WAIT) {
+            Ok(()) => self.owed += 1,
+            Err(_) => self.dropped += 1,
+        }
+    }
+
+    fn settle(&mut self) {
+        while self.owed > 0 {
+            let Ok(mut packets) = self.packets.recv() else { return };
+            self.ready.append(&mut packets);
+            self.owed -= 1;
         }
     }
 
     /// Whatever has been decoded since the last call.
     fn take(&mut self, out: &mut Vec<TsPacket>) {
+        out.append(&mut self.ready);
         while let Ok(mut packets) = self.packets.try_recv() {
             out.append(&mut packets);
+            self.owed -= 1;
             let _ = self.give_back.try_send(Vec::new());
         }
     }
@@ -144,6 +167,7 @@ impl Offloaded {
     /// Stop feeding it and take everything it has left.
     fn finish(&mut self, out: &mut Vec<TsPacket>) {
         self.iq = None;
+        out.append(&mut self.ready);
         while let Ok(mut packets) = self.packets.recv() {
             out.append(&mut packets);
         }
@@ -313,6 +337,11 @@ impl DvbtNode {
     /// milliseconds away and nothing needs this; at the end of a capture it
     /// is the difference between a picture and none. What is returned is the
     /// sound that was still held, which has no port left to go to.
+    pub fn settle(&mut self) {
+        self.rx.settle();
+        self.tv.settle();
+    }
+
     pub fn flush(&mut self, out: &mut Vec<common::VideoFrame>) -> Tail {
         // The receiver is on a thread, so the last blocks of samples are
         // still being read when the recording ends.
@@ -1547,6 +1576,7 @@ mod node_tests {
             let (tags, mut new_tags) = (Vec::new(), Vec::new());
             let mut ctx = NodeCtx::new(0, &ins, &tags, &mut events, &mut new_tags);
             Node::process(&mut node, &[&payload], &mut out, &mut ctx).expect("the stage runs");
+            node.settle();
         }
         node.flush(&mut Vec::new());
         node
@@ -1638,6 +1668,7 @@ mod node_tests {
             let mut new_tags = Vec::new();
             let mut ctx = NodeCtx::new(0, &ins, &tags, &mut events, &mut new_tags);
             Node::process(&mut node, &[&payload], &mut out, &mut ctx).expect("the stage runs");
+            node.settle();
             stream.extend_from_slice(out[0].as_bytes().unwrap_or(&[]));
         }
         // The decoding thread is still reading when the samples run out.

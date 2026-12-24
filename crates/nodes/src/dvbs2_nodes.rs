@@ -717,14 +717,7 @@ mod tests {
         node.negotiate(&[spec]).expect("a carrier in the span");
         let mut stream = Vec::new();
         let mut events = Vec::new();
-        let settle = (0..400).map(|_| &[][..]);
-        for (n, block) in iq.chunks(65_536).chain(settle).enumerate() {
-            if block.is_empty() {
-                if n > 0 && node.heard().header.is_some() && node.told.is_some() {
-                    break;
-                }
-                std::thread::sleep(common::time::Duration::from_millis(5));
-            }
+        for block in iq.chunks(65_536).chain(std::iter::once(&[][..])) {
             let payload = Payload::Iq(block.to_vec());
             let mut out = [
                 Payload::empty_of(PortKind::Bytes),
@@ -735,6 +728,7 @@ mod tests {
             let (tags, mut new_tags) = (Vec::new(), Vec::new());
             let mut ctx = NodeCtx::new(0, &ins, &tags, &mut events, &mut new_tags);
             Node::process(node, &[&payload], &mut out, &mut ctx).expect("the stage runs");
+            node.settle();
             stream.extend_from_slice(out[0].as_bytes().unwrap_or(&[]));
         }
         stream.extend_from_slice(&node.flush(&mut Vec::new()).bytes);
