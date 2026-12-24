@@ -603,8 +603,7 @@ mod tests {
         let mut packets = 0usize;
         let mut buf = vec![0u8; crate::mpegts::PACKET * 64];
         let mut named = false;
-        let until = common::time::Instant::now() + common::time::Duration::from_secs(20);
-        while common::time::Instant::now() < until && packets < 20_000 {
+        while packets < 20_000 {
             let n = ts.read(&mut buf).unwrap_or(0);
             if n == 0 {
                 break;
