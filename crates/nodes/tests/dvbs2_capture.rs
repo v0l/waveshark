@@ -241,7 +241,14 @@ struct Fade {
     snr_db: Option<f32>,
 }
 
-fn through_a_radio_that_cannot_wait(
+#[derive(Clone, Copy)]
+enum Radio {
+    Waits,
+    CannotWait,
+}
+
+fn through_a_radio(
+    radio: Radio,
     iq: &[C32],
     rate: f64,
     centre: f64,
@@ -264,12 +271,14 @@ fn through_a_radio_that_cannot_wait(
     let start = common::time::Instant::now();
     let end = (seconds * rate) as usize;
     while next < end {
-        let due = start + common::time::Duration::from_secs_f64((next + BLOCK) as f64 / rate);
-        std::thread::sleep(due.saturating_duration_since(common::time::Instant::now()));
-        let heard = (start.elapsed().as_secs_f64() * rate) as usize / BLOCK * BLOCK;
-        if heard > next + 4 * BLOCK {
-            lost += heard - BLOCK - next;
-            next = heard - BLOCK;
+        if let Radio::CannotWait = radio {
+            let due = start + common::time::Duration::from_secs_f64((next + BLOCK) as f64 / rate);
+            std::thread::sleep(due.saturating_duration_since(common::time::Instant::now()));
+            let heard = (start.elapsed().as_secs_f64() * rate) as usize / BLOCK * BLOCK;
+            if heard > next + 4 * BLOCK {
+                lost += heard - BLOCK - next;
+                next = heard - BLOCK;
+            }
         }
         let at = next as f64 / rate;
         if at >= fade.during.end && before.is_none() {
@@ -300,11 +309,15 @@ fn through_a_radio_that_cannot_wait(
         let called = common::time::Instant::now();
         Node::process(&mut node, &[&payload], &mut out, &mut ctx).expect("the stage runs");
         longest = longest.max(called.elapsed());
+        if let Radio::Waits = radio {
+            node.settle();
+        }
         states.push((at, Node::acquisition(&node)));
         if fade.during.contains(&at) {
             weak = reading(&node, "too weak").or(weak);
         }
     }
+    node.flush(&mut Vec::new());
     Live {
         frames_after: node.stats().frames - before.unwrap_or(0),
         longest,
@@ -319,7 +332,7 @@ fn a_carrier_lost_to_noise_on_a_radio_that_cannot_wait_is_found_again() {
     let _alone = alone();
     let Some(iq) = samples(BBC) else { return skip(BBC) };
     let fade = Fade { during: 0.3..0.8, snr_db: None };
-    let live = through_a_radio_that_cannot_wait(&iq, 40e6, 1_097_000_000.0, fade, 4.0);
+    let live = through_a_radio(Radio::CannotWait, &iq, 40e6, 1_097_000_000.0, fade, 4.0);
     let report = format!(
         "{} frames after the fade, longest call {:?}, {:.2} s of samples lost",
         live.frames_after, live.longest, live.lost_s
@@ -334,7 +347,7 @@ fn a_carrier_too_weak_to_read_is_not_shown_as_locked() {
     use pipeline::Acquisition;
     let Some(iq) = samples(BBC) else { return skip(BBC) };
     let fade = Fade { during: 0.3..1.8, snr_db: Some(-7.0) };
-    let live = through_a_radio_that_cannot_wait(&iq, 40e6, 1_097_000_000.0, fade, 3.5);
+    let live = through_a_radio(Radio::Waits, &iq, 40e6, 1_097_000_000.0, fade, 3.5);
     let state = |at: f64| live.states.iter().find(|(t, _)| *t >= at).and_then(|(_, a)| *a);
     let report = format!(
         "{:?} at 0.25 s, {:?} at 1.5 s, {:?} at 3.4 s, too weak {:?}, {} frames after",
