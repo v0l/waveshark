@@ -297,6 +297,11 @@ impl Audio {
         self.rx.topology()
     }
 
+    #[cfg(test)]
+    pub fn buffered(&self) -> Vec<(String, usize)> {
+        self.rx.buffered()
+    }
+
     pub fn process(&mut self, input: &[C32], gain: f32) -> &[f32] {
         self.pcm.clear();
         if self.rx.process(input).is_err() {

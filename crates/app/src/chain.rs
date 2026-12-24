@@ -2205,6 +2205,20 @@ impl Receiver {
         self.graph.topology()
     }
 
+    #[cfg(test)]
+    pub fn buffered(&self) -> Vec<(String, usize)> {
+        let port = |id: pipeline::graph::NodeId, label: &str, port: usize| {
+            let held = self.graph.buf(id.out(port)).map_or(0, |p| p.len());
+            (format!("{label} #{} port {port}", id.0), held)
+        };
+        self.graph
+            .topology()
+            .nodes
+            .iter()
+            .flat_map(|n| (0..n.outputs.len()).map(move |p| port(n.id, &n.label, p)))
+            .collect()
+    }
+
     /// Microseconds spent in each top-level node since the graph was built,
     /// in execution order.
     ///

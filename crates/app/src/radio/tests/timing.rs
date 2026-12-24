@@ -224,32 +224,30 @@ fn scratch_buffers_do_not_grow_across_blocks() {
     // Every stage appends to its output. If one is not cleared it grows
     // without bound and each block re-filters the whole history, which
     // looks like the radio slowly seizing up rather than an obvious fault.
-    // Measured by time rather than by reaching into buffers, which the
-    // chain no longer exposes now it is a graph. A buffer that is never
-    // cleared refilters its whole history, so the cost per block climbs;
-    // that is the symptom either way.
     let mut a = Audio::new(120_000.0, 2_304_000.0, Demod::Wfm, 48_000.0);
     let b = block(8192);
-    // The quickest of three passes, because a shared machine's jitter only
-    // ever adds time: a loaded CI runner read 3.3x off single passes of a
-    // chain that was not growing at all.
-    let cost = |a: &mut Audio| {
-        (0..3)
-            .map(|_| {
-                let t = common::time::Instant::now();
-                for _ in 0..10 {
-                    a.process(&b, 0.5);
-                }
-                t.elapsed().as_secs_f64()
-            })
-            .fold(f64::MAX, f64::min)
+    let most_held = |a: &mut Audio, blocks: usize| {
+        let mut most = Vec::new();
+        for _ in 0..blocks {
+            a.process(&b, 0.5);
+            let held = a.buffered();
+            for (port, len) in &held {
+                assert!(*len <= b.len(), "{port} holds {len} of a block of {}", b.len());
+            }
+            most.resize(held.len(), (String::new(), 0));
+            for (m, (port, len)) in most.iter_mut().zip(held) {
+                *m = (port, len.max(m.1));
+            }
+        }
+        most
     };
-    let first = cost(&mut a);
-    for _ in 0..5 {
-        cost(&mut a);
+    let first = most_held(&mut a, 30);
+    let later = most_held(&mut a, 150);
+    assert!(first.iter().any(|(_, len)| *len >= b.len()), "no buffer was read: {first:?}");
+    assert_eq!(first.len(), later.len(), "the graph changed shape under the test");
+    for ((port, before), (_, after)) in first.iter().zip(&later) {
+        assert!(after <= before, "{port} grew from {before} to {after}");
     }
-    let later = cost(&mut a);
-    assert!(later < first * 3.0, "cost per block climbed from {first:.4}s to {later:.4}s");
     assert!(a.pcm.len() <= b.len(), "audio output grew");
 }
 

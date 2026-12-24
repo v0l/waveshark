@@ -432,6 +432,18 @@ fn a_frequency_is_not_part_of_the_transmit_chain() {
     assert!(!here.same_chain(&toned), "a tone is a stage of its own");
 }
 
+fn let_go_of_the_key_after(radio: &Radio, watch: &sources::bench::Watcher, sent: usize) -> usize {
+    watch.hold_once_transmitted(sent);
+    radio.send(Cmd::Key(Some(1)));
+    until("the radio to be held mid over", || watch.holding());
+    let keyed = radio.status.keyed.load(Ordering::Relaxed);
+    let at_release = watch.transmitted_len();
+    radio.send(Cmd::Key(None));
+    watch.let_go();
+    assert_eq!(keyed, 1, "held without the key down");
+    at_release
+}
+
 #[test]
 fn letting_go_of_the_key_on_a_quindar_channel_sends_the_whole_tail() {
     let center = Hz(446_000_000);
@@ -450,11 +462,7 @@ fn letting_go_of_the_key_on_a_quindar_channel_sends_the_whole_tail() {
         ..Default::default()
     });
     radio.send(Cmd::Channels(vec![ch]));
-    radio.send(Cmd::Key(Some(1)));
-    until("the key to take", || radio.status.keyed.load(Ordering::Relaxed) == 1);
-    until("a second on the antenna", || watch.transmitted_len() > 2_400_000);
-    let at_release = watch.transmitted_len();
-    radio.send(Cmd::Key(None));
+    let at_release = let_go_of_the_key_after(&radio, &watch, 2_400_000);
     until("the key to come up", || radio.status.keyed.load(Ordering::Relaxed) == 0);
     let tail_s = (watch.transmitted_len() - at_release) as f64 / rate.as_f64();
     assert!(
@@ -487,11 +495,7 @@ fn letting_go_of_the_key_on_a_quindar_microphone_channel_sends_the_whole_tail() 
         ..Default::default()
     });
     radio.send(Cmd::Channels(vec![ch]));
-    radio.send(Cmd::Key(Some(1)));
-    until("the key to take", || radio.status.keyed.load(Ordering::Relaxed) == 1);
-    until("a second on the antenna", || watch.transmitted_len() > 2_400_000);
-    let at_release = watch.transmitted_len();
-    radio.send(Cmd::Key(None));
+    let at_release = let_go_of_the_key_after(&radio, &watch, 2_400_000);
     until("the key to come up", || radio.status.keyed.load(Ordering::Relaxed) == 0);
     let tail_s = (watch.transmitted_len() - at_release) as f64 / rate.as_f64();
     assert!(
@@ -521,11 +525,7 @@ fn a_half_duplex_radio_is_not_retuned_until_the_last_of_the_over_has_gone_out() 
         ..Default::default()
     });
     radio.send(Cmd::Channels(vec![ch]));
-    radio.send(Cmd::Key(Some(1)));
-    until("the key to take", || radio.status.keyed.load(Ordering::Relaxed) == 1);
-    until("a second on the antenna", || watch.transmitted_len() > 2_048_000);
-    let at_release = watch.transmitted_len();
-    radio.send(Cmd::Key(None));
+    let at_release = let_go_of_the_key_after(&radio, &watch, 2_048_000);
     until("the key to come up", || radio.status.keyed.load(Ordering::Relaxed) == 0);
     until("the radio to be given back", || !watch.keyed());
     std::thread::sleep(common::time::Duration::from_millis(100));

@@ -36,6 +36,14 @@ struct Air {
     tx_hz: AtomicU64,
     in_flight: parking_lot::Mutex<(Duration, Vec<C32>)>,
     aired_on: parking_lot::Mutex<Vec<Hz>>,
+    hold: parking_lot::Mutex<Hold>,
+    let_go: parking_lot::Condvar,
+}
+
+#[derive(Default)]
+struct Hold {
+    at: Option<usize>,
+    holding: bool,
 }
 
 impl Air {
@@ -46,6 +54,15 @@ impl Air {
             aired_on.push(hz);
         }
         self.sent.lock().extend_from_slice(samples);
+    }
+
+    fn wait_while_held(&self) {
+        let mut hold = self.hold.lock();
+        while hold.at.is_some_and(|at| self.sent.lock().len() >= at) {
+            hold.holding = true;
+            self.let_go.wait(&mut hold);
+        }
+        hold.holding = false;
     }
 }
 
@@ -226,6 +243,19 @@ impl Watcher {
     pub fn aired_on(&self) -> Vec<Hz> {
         self.air.aired_on.lock().clone()
     }
+
+    pub fn hold_once_transmitted(&self, samples: usize) {
+        self.air.hold.lock().at = Some(samples);
+    }
+
+    pub fn holding(&self) -> bool {
+        self.air.hold.lock().holding
+    }
+
+    pub fn let_go(&self) {
+        self.air.hold.lock().at = None;
+        self.air.let_go.notify_all();
+    }
 }
 
 impl Device for FileRadio {
@@ -387,6 +417,7 @@ impl TxStream for BenchTx {
         let gone: Vec<C32> = flight.1.drain(..out).collect();
         drop(flight);
         self.air.air(&gone);
+        self.air.wait_while_held();
         Ok(())
     }
 
