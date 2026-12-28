@@ -41,13 +41,16 @@ jobs:
             target: aarch64-unknown-linux-gnu
             features: --no-default-features --features native,limesdr,stt,mcp,agent,sandbox
             installers: deb,rpm
-          # Apple silicon only. The Intel runners are on their way out and
-          # nobody has an Intel Mac to check the result on, and a binary
-          # nobody has started is not a release asset.
           - name: macos-arm64
             os: macos-15
             target: aarch64-apple-darwin
             features: --no-default-features --features native,limesdr,stt,mcp,agent,sandbox,ffmpeg
+            installers: dmg
+            homebrew: true
+          - name: macos-x86_64
+            os: macos-15
+            target: x86_64-apple-darwin
+            features: --no-default-features --features native,limesdr,stt,mcp,agent,sandbox
             installers: dmg
           - name: windows-x86_64
             os: windows-2022
@@ -75,7 +78,7 @@ jobs:
       # Homebrew installs the .pc files where its own pkg-config looks, so
       # nothing has to be pointed at by hand.
       - name: macOS libraries
-        if: runner.os == 'macOS'
+        if: matrix.homebrew
         run: |
           brew install limesuite pkg-config ffmpeg
           prefix=$(brew --prefix ffmpeg)
@@ -195,17 +198,19 @@ jobs:
           # them; nothing here is notarised, so this only gets it started.
           APPLE_SIGNING_IDENTITY: "-"
         run: |
-          brew install dylibbundler
-          mkdir -p dist-extra
-          dylibbundler -of -b -x target/${{ matrix.target }}/release/waveshark \
-            -d dist-extra -p @executable_path/../Resources/
-          # LimeSuite is opened by name at run time rather than linked, so the
-          # binary names it nowhere and dylibbundler cannot follow it in. It
-          # is copied under the name the loader looks for in Resources, and
-          # bundled separately so its own dependencies come from beside it.
-          cp -L "$(brew --prefix limesuite)/lib/libLimeSuite.dylib" dist-extra/
-          dylibbundler -of -b -x dist-extra/libLimeSuite.dylib \
-            -d dist-extra -p @loader_path/
+          if [[ '${{ matrix.homebrew }}' == true ]]; then
+            brew install dylibbundler
+            mkdir -p dist-extra
+            dylibbundler -of -b -x target/${{ matrix.target }}/release/waveshark \
+              -d dist-extra -p @executable_path/../Resources/
+            # LimeSuite is opened by name at run time rather than linked, so the
+            # binary names it nowhere and dylibbundler cannot follow it in. It
+            # is copied under the name the loader looks for in Resources, and
+            # bundled separately so its own dependencies come from beside it.
+            cp -L "$(brew --prefix limesuite)/lib/libLimeSuite.dylib" dist-extra/
+            dylibbundler -of -b -x dist-extra/libLimeSuite.dylib \
+              -d dist-extra -p @loader_path/
+          fi
           cargo packager -p app -r --target ${{ matrix.target }} -f app -o "$PWD/dist"
           # cargo-packager signs the Mach-O files it copies and never seals
           # the bundle, and a quarantined bundle with no seal is "damaged" on

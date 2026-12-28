@@ -388,6 +388,8 @@ mod tests {
             "waveshark-0.3.1-windows-x86_64.msi",
             "waveshark-0.3.1-macos-arm64",
             "waveshark-0.3.1-macos-arm64.dmg",
+            "waveshark-0.3.1-macos-x86_64",
+            "waveshark-0.3.1-macos-x86_64.dmg",
         ]
         .iter()
         .enumerate()
@@ -397,6 +399,26 @@ mod tests {
             size: 100 + i as u64,
         })
         .collect()
+    }
+
+    #[test]
+    fn every_platform_the_release_builds_has_an_asset_to_offer() {
+        let workflow = include_str!("../../../.github/workflows/build.yml");
+        let lines: Vec<&str> = workflow.lines().map(str::trim).collect();
+        let built: Vec<&str> = lines
+            .windows(2)
+            .filter(|w| w[1].starts_with("os: "))
+            .filter_map(|w| w[0].strip_prefix("- name: "))
+            .collect();
+        assert_eq!(built.len(), 5, "{built:?}");
+        let assets = every_asset();
+        for platform in built {
+            let name = format!("waveshark-{V}-{platform}");
+            assert!(
+                assets.iter().any(|a| a.name == name || a.name.starts_with(&format!("{name}."))),
+                "no asset for {platform}"
+            );
+        }
     }
 
     #[test]
@@ -411,7 +433,9 @@ mod tests {
                 {"name": "waveshark-0.3.1-windows-x86_64.zip",
                  "browser_download_url": "https://example.invalid/w.zip", "size": 34},
                 {"name": "waveshark-0.3.1-macos-arm64",
-                 "browser_download_url": "https://example.invalid/m", "size": 56}
+                 "browser_download_url": "https://example.invalid/m", "size": 56},
+                {"name": "waveshark-0.3.1-macos-x86_64",
+                 "browser_download_url": "https://example.invalid/i", "size": 78}
             ]
         }"#;
         let r = parse(body).expect("parses");

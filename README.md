@@ -55,7 +55,7 @@ LimeSDR both of those plus full duplex.
 
 Grab a build from [releases](https://github.com/v0l/waveshark/releases): a
 `.deb` or `.rpm` for Linux x86_64 and arm64, an `.msi` for Windows x86_64, a
-`.dmg` for macOS on Apple silicon. The arm64 packages run on a Raspberry Pi 4
+`.dmg` for macOS on Apple silicon or Intel. The arm64 packages run on a Raspberry Pi 4
 or 5 under a 64-bit system from bookworm onwards. Setup checks for a newer
 release and can fetch and open the one for the machine it is running on. The
 bare binary is published beside each installer for anyone who would rather not
@@ -84,8 +84,8 @@ LimeSuite is opened when a LimeSDR is looked for rather than linked, so the
 binary starts without it and reads a LimeSDR once `liblimesuite` or
 `LimeSuite` is installed, whatever version the distribution carries. On
 Windows that is `LimeSuite.dll` on the `PATH` or beside `waveshark.exe`. Only
-the macOS build shows pictures off a multiplex, because it is the only one
-whose ffmpeg is new enough.
+the Apple silicon build shows pictures off a multiplex, because it is the only
+one whose ffmpeg is new enough.
 
 The macOS app is signed ad-hoc and not notarised, so the first open needs
 Privacy & Security in System Settings, where macOS offers Open Anyway after
@@ -96,9 +96,10 @@ does it), or:
 xattr -dr com.apple.quarantine /Applications/WaveShark.app
 ```
 
-The app carries its own copies of ffmpeg and LimeSuite. The bare
-macOS binary does not: it reads them from Homebrew, so `brew install ffmpeg
-limesuite` before running that one.
+The Apple silicon app carries its own copies of ffmpeg and LimeSuite. The bare
+binary does not: it reads them from Homebrew, so `brew install ffmpeg
+limesuite` before running that one. The Intel builds carry neither: install
+LimeSuite yourself to use a LimeSDR.
 
 From source:
 

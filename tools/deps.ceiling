@@ -1,4 +1,5 @@
 x86_64-unknown-linux-gnu native,limesdr,stt,mcp,agent,sandbox 656
 aarch64-unknown-linux-gnu native,limesdr,stt,mcp,agent,sandbox 654
 aarch64-apple-darwin native,limesdr,stt,mcp,agent,sandbox,ffmpeg 593
+x86_64-apple-darwin native,limesdr,stt,mcp,agent,sandbox 586
 x86_64-pc-windows-msvc native,limesdr,stt,mcp,agent,sandbox 551

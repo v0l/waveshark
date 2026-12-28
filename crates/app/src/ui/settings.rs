@@ -4672,9 +4672,10 @@ mod tests {
             a.poll_remote(&ctx);
         }
         assert!(a.joining.is_none(), "still connecting 30 s after the server went away");
-        assert_eq!(
-            a.find.as_ref().and_then(|f| f.err.clone()),
-            Some(format!("{host}: spyserver: Connection reset by peer (os error 104)"))
+        let err = a.find.as_ref().and_then(|f| f.err.clone()).expect("the failure is shown");
+        assert!(
+            err.starts_with(&format!("{host}: spyserver: Connection reset by peer (os error ")),
+            "{err}"
         );
         assert_eq!(a.remote.as_ref().and_then(|r| r.err.clone()), None);
         assert_eq!(a.device, None);
