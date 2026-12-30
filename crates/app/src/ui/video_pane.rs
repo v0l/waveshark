@@ -527,7 +527,7 @@ fn through(s: &pipeline::Showing, now_utc: i64) -> Option<f32> {
     let start = s.start_utc?;
     let into = now_utc - start;
     (s.duration_s > 0 && (0..i64::from(s.duration_s)).contains(&into))
-        .then(|| into as f32 / s.duration_s as f32)
+        .then_some(into as f32 / s.duration_s as f32)
 }
 
 struct Row {

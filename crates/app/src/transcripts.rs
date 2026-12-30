@@ -287,7 +287,7 @@ impl Fetch {
     /// The fraction of the file in hand, or `None` when the hub has not said
     /// how big it is.
     pub fn fraction(&self) -> Option<f32> {
-        (self.total > 0).then(|| (self.done as f64 / self.total as f64) as f32)
+        (self.total > 0).then_some((self.done as f64 / self.total as f64) as f32)
     }
 }
 
@@ -385,7 +385,7 @@ impl Engine {
     /// cannot keep up with somebody talking continuously.
     pub fn speed(&self) -> Option<f64> {
         (self.health.last_ms > 0 && self.health.last_audio_s > 0.0)
-            .then(|| self.health.last_audio_s / (self.health.last_ms as f64 / 1000.0))
+            .then_some(self.health.last_audio_s / (self.health.last_ms as f64 / 1000.0))
     }
 }
 

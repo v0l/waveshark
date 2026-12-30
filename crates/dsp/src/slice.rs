@@ -222,77 +222,6 @@ fn taper(m: usize) -> Vec<f32> {
         .collect()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A tone at a known offset comes out of the right slice at the right
-    /// frequency, with its phase running on across block boundaries.
-    #[test]
-    fn a_tone_lands_in_its_own_channel_at_the_right_offset() {
-        let (rate_in, rate_out) = (61_440_000.0, 20_000_000.0);
-        let center = 2_457_000_000.0;
-        let chans = [2_437_000_000.0, 2_462_000_000.0];
-        let mut s = Slicer::new(rate_in, center, rate_out, &chans, 3072).expect("a slicer");
-
-        // 1 MHz above channel 11's centre, which is 6 MHz above the span's.
-        let tone_hz = 2_463_000_000.0;
-        let iq: Vec<C32> = (0..61_440)
-            .map(|n| {
-                let ph = std::f32::consts::TAU * ((tone_hz - center) / rate_in) as f32 * n as f32;
-                C32::new(ph.cos(), ph.sin())
-            })
-            .collect();
-        let mut out = Vec::new();
-        // Fed in uneven blocks, because a radio delivers what it delivers.
-        for block in iq.chunks(7000) {
-            let mut got = Vec::new();
-            s.process(block, &mut got);
-            if out.is_empty() {
-                out = got;
-            } else {
-                for (a, b) in out.iter_mut().zip(got) {
-                    a.samples.extend(b.samples);
-                }
-            }
-        }
-        assert_eq!(out.len(), 2);
-        let ch11 = &out[1];
-        assert!(ch11.samples.len() > 15_000, "{}", ch11.samples.len());
-
-        // The tone is 1 MHz from this channel's centre and 26 MHz from the
-        // other's, which is outside it.
-        let peak = |v: &[C32]| -> (f64, f32) {
-            let n = 4096.min(v.len() / 2 * 2);
-            let mut buf: Vec<C32> = v[v.len() - n..].to_vec();
-            FftPlanner::new().plan_fft_forward(n).process(&mut buf);
-            let (i, p) = buf
-                .iter()
-                .enumerate()
-                .map(|(i, x)| (i, x.norm()))
-                .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
-                .unwrap();
-            let k = if i > n / 2 { i as f64 - n as f64 } else { i as f64 };
-            (k * rate_out / n as f64, p / n as f32)
-        };
-        let (hz, amp) = peak(&ch11.samples);
-        assert!((hz - 1_000_000.0).abs() < 20_000.0, "{hz} Hz");
-        assert!(amp > 0.4, "amplitude {amp}");
-        let (_, other) = peak(&out[0].samples);
-        assert!(other < 0.01, "leaked into channel 6 at {other}");
-    }
-
-    #[test]
-    fn a_rate_that_is_not_a_whole_ratio_of_transforms_is_refused() {
-        // 3072 bins in gives 1000 out at 20 MS/s, which is exact.
-        assert!(Slicer::new(61_440_000.0, 2_457e6, 20e6, &[2_462e6], 3072).is_some());
-        // 1024 would give 333.33 bins.
-        assert!(Slicer::new(61_440_000.0, 2_457e6, 20e6, &[2_462e6], 1024).is_none());
-        // A channel whose band runs off the edge of the span.
-        assert!(Slicer::new(61_440_000.0, 2_457e6, 20e6, &[2_484e6], 3072).is_none());
-    }
-}
-
 /// What one symbol of an asynchronous line produced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Read {
@@ -376,5 +305,76 @@ impl Uart {
             true => Read::Idle,
             false => Read::Nothing,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tone at a known offset comes out of the right slice at the right
+    /// frequency, with its phase running on across block boundaries.
+    #[test]
+    fn a_tone_lands_in_its_own_channel_at_the_right_offset() {
+        let (rate_in, rate_out) = (61_440_000.0, 20_000_000.0);
+        let center = 2_457_000_000.0;
+        let chans = [2_437_000_000.0, 2_462_000_000.0];
+        let mut s = Slicer::new(rate_in, center, rate_out, &chans, 3072).expect("a slicer");
+
+        // 1 MHz above channel 11's centre, which is 6 MHz above the span's.
+        let tone_hz = 2_463_000_000.0;
+        let iq: Vec<C32> = (0..61_440)
+            .map(|n| {
+                let ph = std::f32::consts::TAU * ((tone_hz - center) / rate_in) as f32 * n as f32;
+                C32::new(ph.cos(), ph.sin())
+            })
+            .collect();
+        let mut out = Vec::new();
+        // Fed in uneven blocks, because a radio delivers what it delivers.
+        for block in iq.chunks(7000) {
+            let mut got = Vec::new();
+            s.process(block, &mut got);
+            if out.is_empty() {
+                out = got;
+            } else {
+                for (a, b) in out.iter_mut().zip(got) {
+                    a.samples.extend(b.samples);
+                }
+            }
+        }
+        assert_eq!(out.len(), 2);
+        let ch11 = &out[1];
+        assert!(ch11.samples.len() > 15_000, "{}", ch11.samples.len());
+
+        // The tone is 1 MHz from this channel's centre and 26 MHz from the
+        // other's, which is outside it.
+        let peak = |v: &[C32]| -> (f64, f32) {
+            let n = 4096.min(v.len() / 2 * 2);
+            let mut buf: Vec<C32> = v[v.len() - n..].to_vec();
+            FftPlanner::new().plan_fft_forward(n).process(&mut buf);
+            let (i, p) = buf
+                .iter()
+                .enumerate()
+                .map(|(i, x)| (i, x.norm()))
+                .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
+                .unwrap();
+            let k = if i > n / 2 { i as f64 - n as f64 } else { i as f64 };
+            (k * rate_out / n as f64, p / n as f32)
+        };
+        let (hz, amp) = peak(&ch11.samples);
+        assert!((hz - 1_000_000.0).abs() < 20_000.0, "{hz} Hz");
+        assert!(amp > 0.4, "amplitude {amp}");
+        let (_, other) = peak(&out[0].samples);
+        assert!(other < 0.01, "leaked into channel 6 at {other}");
+    }
+
+    #[test]
+    fn a_rate_that_is_not_a_whole_ratio_of_transforms_is_refused() {
+        // 3072 bins in gives 1000 out at 20 MS/s, which is exact.
+        assert!(Slicer::new(61_440_000.0, 2_457e6, 20e6, &[2_462e6], 3072).is_some());
+        // 1024 would give 333.33 bins.
+        assert!(Slicer::new(61_440_000.0, 2_457e6, 20e6, &[2_462e6], 1024).is_none());
+        // A channel whose band runs off the edge of the span.
+        assert!(Slicer::new(61_440_000.0, 2_457e6, 20e6, &[2_484e6], 3072).is_none());
     }
 }

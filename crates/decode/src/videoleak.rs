@@ -433,7 +433,7 @@ impl Reader {
             COMB_TEETH,
         )?;
         (found.over_db >= MIN_COMB_DB)
-            .then(|| ((self.dial_hz + found.offset_hz) / harmonic, found.offset_hz))
+            .then_some(((self.dial_hz + found.offset_hz) / harmonic, found.offset_hz))
     }
 
     fn gathers_at(&self, line_hz: f64) -> bool {

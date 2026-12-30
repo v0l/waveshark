@@ -38,7 +38,7 @@ impl Subject {
             'K' => Self::OtherNavaid,
             'L' => Self::MoreNavigationalWarnings,
             'T' => Self::Test,
-            'V' | 'W' | 'X' | 'Y' => Self::Special,
+            'V'..='Y' => Self::Special,
             'Z' => Self::NothingToSend,
             other => Self::Other(other),
         }

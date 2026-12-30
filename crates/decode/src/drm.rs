@@ -681,7 +681,7 @@ pub struct Stats {
 impl Stats {
     /// What fraction of the frames read had a fast access channel in them.
     pub fn quality(&self) -> Option<f32> {
-        (self.frames > 0).then(|| self.fac_ok as f32 / self.frames as f32)
+        (self.frames > 0).then_some(self.fac_ok as f32 / self.frames as f32)
     }
 }
 

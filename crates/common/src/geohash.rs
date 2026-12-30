@@ -47,7 +47,7 @@ pub fn decode(hash: &str) -> Option<(f64, f64)> {
             even = !even;
         }
     }
-    (!hash.is_empty()).then(|| ((lat_span.0 + lat_span.1) / 2.0, (lon_span.0 + lon_span.1) / 2.0))
+    (!hash.is_empty()).then_some(((lat_span.0 + lat_span.1) / 2.0, (lon_span.0 + lon_span.1) / 2.0))
 }
 
 #[cfg(test)]

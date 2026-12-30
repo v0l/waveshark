@@ -87,7 +87,7 @@ impl Stats {
     /// The share of blocks that arrived intact, or `None` before any did.
     pub fn quality(&self) -> Option<f32> {
         let total = self.good + self.bad;
-        (total > 0).then(|| self.good as f32 / total as f32)
+        (total > 0).then_some(self.good as f32 / total as f32)
     }
 }
 

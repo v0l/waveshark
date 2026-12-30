@@ -31,7 +31,7 @@ impl Cost {
     /// node that alone fills the block, and past one the receiver cannot
     /// keep up on this node's account.
     pub fn load(&self) -> Option<f32> {
-        (self.block_s > 0.0).then(|| self.p95_us as f32 / (self.block_s * 1e6))
+        (self.block_s > 0.0).then_some(self.p95_us as f32 / (self.block_s * 1e6))
     }
 }
 

@@ -89,7 +89,7 @@ impl Control {
     /// over no time is not a rate.
     pub fn frame_rate(&self) -> Option<f64> {
         let span = self.last.saturating_duration_since(self.first).as_secs_f64();
-        (span > 0.25).then(|| self.frames as f64 / span)
+        (span > 0.25).then_some(self.frames as f64 / span)
     }
 
     /// How many channels have ever been carried, which is the closest thing
