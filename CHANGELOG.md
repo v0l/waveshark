@@ -9,9 +9,12 @@ the code is in the commit log.
 
 ## [Unreleased]
 
+## [0.5.7] - 2026-12-30
+
 ### Added
 
 - Intel Mac builds: `.dmg` and bare binaries, without multiplex pictures.
+- AUR package and apt.v0l.io Debian repository, published with each release.
 - `share` command: send configs, packet logs, device log and captures between your machines.
 - E4000 tuner on the NESDR SMArTee XTR and other E4000 dongles, with IF gain stages and offset tuning.
 - Remote ID spoofing alerts on Bluetooth aircraft that jump farther than F3411 can fly or clone another's serial.
@@ -881,7 +884,8 @@ First tagged release: the auto front end over the ISM bands, Mode S, AIS,
 APRS, POCSAG, M17, DMR, TETRA, LoRa, wM-Bus and the rtl_433 sensor
 tables, with the packet log, the map, the chain view and transmit.
 
-[Unreleased]: https://github.com/v0l/waveshark/compare/v0.5.6...HEAD
+[Unreleased]: https://github.com/v0l/waveshark/compare/v0.5.7...HEAD
+[0.5.7]: https://github.com/v0l/waveshark/compare/v0.5.6...v0.5.7
 [0.5.6]: https://github.com/v0l/waveshark/compare/v0.5.5...v0.5.6
 [0.5.4]: https://github.com/v0l/waveshark/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/v0l/waveshark/compare/v0.5.2...v0.5.3

@@ -76,10 +76,6 @@ impl Watch {
         }
     }
 
-    pub(super) fn tuned(&self) -> Vec<f64> {
-        self.tuned.iter().map(|t| t.hz).collect()
-    }
-
     pub(super) fn follow_tuned(
         &mut self,
         span: (f64, f64),
